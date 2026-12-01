@@ -1117,6 +1117,63 @@ private struct MiniStatBlock: View {
     }
 }
 
+private struct GreenSwitchToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button(action: {
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.78)) {
+                configuration.isOn.toggle()
+            }
+        }) {
+            HStack(spacing: 10) {
+                configuration.label
+                Spacer(minLength: 8)
+                ZStack {
+                    Capsule(style: .continuous)
+                        .fill(
+                            configuration.isOn
+                                ? AnyShapeStyle(
+                                    LinearGradient(
+                                        colors: [
+                                            Color(red: 0.18, green: 0.82, blue: 0.45),
+                                            Color(red: 0.11, green: 0.69, blue: 0.37),
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                                : AnyShapeStyle(Color.primary.opacity(0.18))
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(
+                                    configuration.isOn
+                                        ? Color.green.opacity(0.4)
+                                        : Color.primary.opacity(0.10),
+                                    lineWidth: 1
+                                )
+                        )
+                        .shadow(
+                            color: configuration.isOn ? Color.green.opacity(0.45) : .clear,
+                            radius: configuration.isOn ? 5 : 0,
+                            x: 0,
+                            y: 0
+                        )
+                        .frame(width: 34, height: 19)
+
+                    Circle()
+                        .fill(Color.white)
+                        .shadow(color: Color.black.opacity(0.22), radius: 1.5, x: 0, y: 1)
+                        .frame(width: 15, height: 15)
+                        .offset(x: configuration.isOn ? 7.5 : -7.5)
+                }
+                .animation(.spring(response: 0.24, dampingFraction: 0.78), value: configuration.isOn)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 private struct PopoverContentView: View {
     @ObservedObject var store: PopoverStore
 
@@ -1466,8 +1523,7 @@ private struct PopoverContentView: View {
     private var footerSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle("Only show capsule when T3 Code is active", isOn: onlyT3Binding)
-                .toggleStyle(.switch)
-                .controlSize(.small)
+                .toggleStyle(GreenSwitchToggleStyle())
                 .font(.system(size: 11.5))
 
             HStack(spacing: 8) {
