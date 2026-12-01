@@ -45,6 +45,17 @@ public static class T3HudWin32
     [DllImport("user32.dll")]
     public static extern bool DestroyIcon(IntPtr hIcon);
 
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter,
+        int x, int y, int width, int height, uint flags);
+
+    public static void MoveWithoutActivating(IntPtr hwnd, int screenX, int screenY)
+    {
+        const uint SWP_NOSIZE = 1, SWP_NOZORDER = 4, SWP_NOACTIVATE = 16;
+        SetWindowPos(hwnd, IntPtr.Zero, screenX, screenY, 0, 0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
     public static void MakeNoActivateToolWindow(IntPtr hWnd)
     {
         if (hWnd == IntPtr.Zero) return;
@@ -515,7 +526,8 @@ $CapsuleTextBlock = $hudWindow.FindName("CapsuleTextBlock")
 
 $hudWindow.Add_SourceInitialized({
     $helper = New-Object System.Windows.Interop.WindowInteropHelper($hudWindow)
-    [T3HudWin32]::MakeNoActivateToolWindow($helper.Handle)
+    $script:HudHandle = $helper.Handle
+    [T3HudWin32]::MakeNoActivateToolWindow($script:HudHandle)
 })
 
 # Build Detail Popup Window (WPF)
@@ -1363,16 +1375,14 @@ $trayIcon.Add_MouseUp({
 $script:DragActive = $false
 $script:DidDragMove = $false
 $script:DragStartScreen = New-Object System.Drawing.Point(0, 0)
-$script:DragStartLeft = 0.0
-$script:DragStartTop = 0.0
 
 $CapsuleBorder.Add_MouseLeftButtonDown({
     param($s, $e)
     $script:DragActive = $true
     $script:DidDragMove = $false
     $script:DragStartScreen = [System.Windows.Forms.Control]::MousePosition
-    $script:DragStartLeft = $hudWindow.Left
-    $script:DragStartTop = $hudWindow.Top
+    # Track the borderless window and cursor in the same screen coordinates.
+    $script:DragWindowOrigin = $hudWindow.PointToScreen([System.Windows.Point]::new(0, 0))
     [void]$CapsuleBorder.CaptureMouse()
     $e.Handled = $true
 })
@@ -1387,8 +1397,8 @@ $CapsuleBorder.Add_MouseMove({
         $script:DidDragMove = $true
     }
     if ($script:DidDragMove) {
-        $hudWindow.Left = $script:DragStartLeft + $dx
-        $hudWindow.Top = $script:DragStartTop + $dy
+        [T3HudWin32]::MoveWithoutActivating($script:HudHandle,
+            ($script:DragWindowOrigin.X + $dx), ($script:DragWindowOrigin.Y + $dy))
     }
 })
 
