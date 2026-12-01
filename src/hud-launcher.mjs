@@ -24,7 +24,11 @@ export function launchHud(options = {}) {
   if (platform === 'darwin') {
     const appPath = path.join(ROOT_DIR, 'dist', 'T3 Token HUD.app');
     const buildScript = path.join(ROOT_DIR, 'macos', 'build.sh');
-    if (buildOnly || !fs.existsSync(appPath)) {
+    const executable = path.join(appPath, 'Contents', 'MacOS', 'T3TokenHUD');
+    const builtAt = fs.statSync(executable, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+    const needsBuild = [buildScript, path.join(ROOT_DIR, 'macos', 'T3TokenHUD.swift')]
+      .some(source => fs.statSync(source).mtimeMs > builtAt);
+    if (buildOnly || install || needsBuild) {
       const buildArgs = [buildScript];
       if (install) buildArgs.push('--install');
       runChecked('bash', buildArgs);
