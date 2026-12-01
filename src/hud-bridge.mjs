@@ -72,18 +72,24 @@ export function buildHudPayload(options = {}) {
     dataDir,
     range,
     limit: 12,
+    windowTitle: options.windowTitle,
     includeUsageCache: false,
   });
 
   // stats.turns is newest-first; pick newest speed-measured turn or newest non-running turn
+  const turns = typeof options.windowTitle === 'string'
+    ? (stats.windowTurns || []).reverse()
+    : stats.turns;
+  const liveRuns = typeof options.windowTitle === 'string'
+    ? stats.liveRuns.filter((run) => run.threadId === turns[0]?.threadId)
+    : stats.liveRuns;
   const latestTurn =
-    stats.turns.find((t) => t.isSpeedMeasured) ||
-    stats.turns.find((t) => t.status !== 'running') ||
+    turns.find((t) => t.isSpeedMeasured) ||
+    turns.find((t) => t.status !== 'running') ||
     null;
 
   const activeThreadId =
-    (stats.liveRuns.length > 0 ? stats.liveRuns[stats.liveRuns.length - 1].threadId : null) ||
-    (stats.turns.length > 0 ? stats.turns[0].threadId : null);
+    liveRuns.at(-1)?.threadId || turns[0]?.threadId;
 
   const activeThreadRaw = activeThreadId
     ? stats.byThread.find((th) => th.threadId === activeThreadId) || null
@@ -126,7 +132,8 @@ export function buildHudPayload(options = {}) {
     dbExists: stats.dbExists,
     range: stats.filters.range,
     summary: stats.summary,
-    liveRuns: stats.liveRuns,
+    liveRuns,
+    windowTurn: typeof options.windowTitle === 'string' ? compactTurn(turns[0]) : null,
     byModel: stats.byModel.slice(0, 8).map(compactModel),
     latestTurn: compactTurn(latestTurn),
     activeThread,
@@ -143,6 +150,7 @@ export function startHudBridge(options = {}) {
   const dataDir = resolveDataDir(options.dataDir);
   let lastFingerprint = null;
   let lastRange = null;
+  let lastWindowTitle;
   let lastLiveCount = 0;
 
   const rl = readline.createInterface({
@@ -174,12 +182,13 @@ export function startHudBridge(options = {}) {
         const includeExtraSummaries = Boolean(req.includeExtraSummaries);
         const fp = getDbFingerprint(dataDir);
 
-        if (!force && fp === lastFingerprint && range === lastRange && lastLiveCount === 0) {
+        if (!force && fp === lastFingerprint && range === lastRange && req.windowTitle === lastWindowTitle && lastLiveCount === 0) {
           process.stdout.write(`${JSON.stringify({ changed: false })}\n`);
           return;
         }
 
-        const payload = buildHudPayload({ dataDir, range, includeExtraSummaries });
+        const payload = buildHudPayload({ dataDir, range, includeExtraSummaries, windowTitle: req.windowTitle });
+        lastWindowTitle = req.windowTitle;
         lastFingerprint = fp;
         lastRange = range;
         lastLiveCount = Array.isArray(payload.liveRuns) ? payload.liveRuns.length : 0;

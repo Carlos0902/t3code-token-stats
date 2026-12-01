@@ -71,6 +71,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File windows\install-startup.ps1 
 ```
 
 **HUD Controls (both macOS & Windows)**:
+- Right-click **Capsule Font Size** to choose 12, 14, 16, 20, or 24 (default 16). The HUD saves your selection.
+- In **Latest Turn** mode the HUD follows the selected T3 conversation. **Live** uses turn-level token counts. **Last** shows the latest measured speed for that conversation when live turn totals are unavailable. **ctx** shows reported context utilization. On macOS enable Accessibility for T3 Token HUD in System Settings so it can read the focused T3 window title.
+- To update an existing Mac installation, quit the HUD, run `git pull --ff-only` and `node src/hud-launcher.mjs --build --install` in the checkout, then run `open "/Applications/T3 Token HUD.app"`.
 - **Left-click capsule or menu bar / tray icon**: Opens the detail popup (live/latest turn card, `24h / 7d / 30d / All` toggle, KPI summary, Top 4 models breakdown, one-click Web Dashboard launcher).
 - **Right-click**: Toggle **Only Show When T3 Code Is Active**, switch capsule display mode (`Latest Turn`, `Active Thread`, `Last 24h`, `All Time`), or reset capsule position.
 

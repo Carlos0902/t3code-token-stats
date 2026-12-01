@@ -1,0 +1,18 @@
+name: Native HUD checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  hud:
+    strategy:
+      matrix:
+        os: [macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - if: runner.os == 'macOS'
+        run: bash macos/build.sh
+      - run: npm test

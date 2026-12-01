@@ -359,11 +359,13 @@ function Cache-SoftHex {
 # Settings persistence
 $ConfigDir = Join-Path $env:LOCALAPPDATA "t3code-token-stats"
 $ConfigPath = Join-Path $ConfigDir "hud-config.json"
+$CapsuleFontSizes = @(12, 14, 16, 20, 24)
 
 $script:Config = [ordered]@{
     hudVisible = $true
     onlyWhenT3Front = $false
     displayMode = "latestTurn"
+    capsuleFontSize = 16
     selectedRange = "all"
     hasCustomOrigin = $false
     originX = 0.0
@@ -385,6 +387,9 @@ function Load-HudConfig {
             if ($null -ne $raw.PSObject.Properties["hasCustomOrigin"]) { $script:Config.hasCustomOrigin = [bool]$raw.hasCustomOrigin }
             if ($null -ne $raw.PSObject.Properties["originX"]) { $script:Config.originX = [double]$raw.originX }
             if ($null -ne $raw.PSObject.Properties["originY"]) { $script:Config.originY = [double]$raw.originY }
+            if ($CapsuleFontSizes -contains $raw.capsuleFontSize) {
+                $script:Config.capsuleFontSize = [int]$raw.capsuleFontSize
+            }
         } catch { }
     }
 }
@@ -460,7 +465,16 @@ function Invoke-BridgePoll {
         [bool]$IncludeExtra = $false
     )
     if (-not (Ensure-BridgeProcess)) { return $null }
+    $front = [T3HudWin32]::GetForegroundAppInfo()
+    if ($front -match '^T3 Code[^|]*\|(?<title>.*)\|\d+$') {
+        $script:LastT3Title = $Matches.title
+    } elseif (-not $script:LastT3Title) {
+        $t3Windows = @(Get-Process -Name 'T3 Code*' -ErrorAction SilentlyContinue |
+            Where-Object { $_.MainWindowTitle })
+        if ($t3Windows.Count -eq 1) { $script:LastT3Title = $t3Windows[0].MainWindowTitle }
+    }
     $reqObj = [ordered]@{
+        windowTitle = [string]$script:LastT3Title
         cmd = "poll"
         range = $Range
         force = $Force
@@ -468,8 +482,12 @@ function Invoke-BridgePoll {
     }
     $reqLine = ($reqObj | ConvertTo-Json -Compress)
     try {
-        $script:BridgeProcess.StandardInput.WriteLine($reqLine)
-        $script:BridgeProcess.StandardInput.Flush()
+        # Windows PowerShell's stdin writer can use the system code page.
+        # The Node bridge expects UTF-8 JSON lines, including the window title.
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes($reqLine + [char]10)
+        $stdinStream = $script:BridgeProcess.StandardInput.BaseStream
+        $stdinStream.Write($bytes, 0, $bytes.Length)
+        $stdinStream.Flush()
         $respLine = $script:BridgeProcess.StandardOutput.ReadLine()
         if ([string]::IsNullOrWhiteSpace($respLine)) { return $null }
         return ($respLine | ConvertFrom-Json)
@@ -499,7 +517,6 @@ function Invoke-BridgePoll {
                 CornerRadius="15"
                 Padding="11,5,12,5"
                 MinWidth="148"
-                MaxWidth="380"
                 Cursor="Hand">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.28" Color="#000000"/>
@@ -508,7 +525,6 @@ function Invoke-BridgePoll {
                 <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="$($Theme.Green)" VerticalAlignment="Center"/>
                 <TextBlock x:Name="CapsuleTextBlock"
                            FontFamily="Consolas, Segoe UI"
-                           FontSize="12"
                            Foreground="$($Theme.TextPrimary)"
                            VerticalAlignment="Center"
                            Margin="7,0,0,0"
@@ -523,6 +539,12 @@ $hudWindow = [Windows.Markup.XamlReader]::Parse($capsuleXaml)
 $CapsuleBorder = $hudWindow.FindName("CapsuleBorder")
 $StatusDot = $hudWindow.FindName("StatusDot")
 $CapsuleTextBlock = $hudWindow.FindName("CapsuleTextBlock")
+function Update-CapsuleFontSize {
+    $size = $script:Config.capsuleFontSize
+    $CapsuleTextBlock.FontSize = $size
+    $CapsuleBorder.MaxWidth = 380 * $size / 12
+}
+Update-CapsuleFontSize
 
 $hudWindow.Add_SourceInitialized({
     $helper = New-Object System.Windows.Interop.WindowInteropHelper($hudWindow)
@@ -638,7 +660,7 @@ $hudWindow.Add_SourceInitialized({
                     <Border Grid.Column="0" Background="$($Theme.CardBg)" BorderBrush="$($Theme.CardBorder)" BorderThickness="1" CornerRadius="11" Padding="11">
                         <StackPanel Orientation="Vertical">
                             <Grid Margin="0,0,0,6">
-                                <TextBlock Text="Active Speed" FontSize="11" FontWeight="Medium" Foreground="$($Theme.TextSecondary)" VerticalAlignment="Center"/>
+                                <TextBlock Text="Avg Active Speed" FontSize="11" FontWeight="Medium" Foreground="$($Theme.TextSecondary)" VerticalAlignment="Center"/>
                                 <Border HorizontalAlignment="Right" Background="$($Theme.AccentSoft)" CornerRadius="8" Padding="5,1">
                                     <TextBlock Text="Active" FontSize="9.5" FontWeight="SemiBold" Foreground="$($Theme.Accent)"/>
                                 </Border>
@@ -826,13 +848,8 @@ function Set-CapsuleSpeedAndCache {
 }
 
 function Set-CapsuleRunning {
-    param($elapsed, $cacheRate, $ctxPct)
-    $CapsuleTextBlock.Inlines.Clear()
-    Add-CapsuleRun "Live " $Theme.Accent $false
-    Add-CapsuleRun (Fmt-Sec $elapsed) $Theme.TextPrimary $true
-    Add-CapsuleRun ("  " + $CH_DOT + "  ") $Theme.TextTertiary $false
-    Add-CapsuleRun "Cache " $Theme.TextSecondary $false
-    Add-CapsuleRun (Fmt-Pct $cacheRate) (Cache-ColorHex $cacheRate) $true
+    param($label, $speed, $cacheRate, $ctxPct)
+    Set-CapsuleSpeedAndCache $label $speed $cacheRate
     if ($null -ne $ctxPct) {
         Add-CapsuleRun ("  " + $CH_DOT + "  ") $Theme.TextTertiary $false
         Add-CapsuleRun ([string]::Format([System.Globalization.CultureInfo]::InvariantCulture, "{0:0}%", [double]$ctxPct)) $Theme.TextPrimary $true
@@ -1151,14 +1168,21 @@ function Refresh-Stats {
         $CapsuleTextBlock.Inlines.Clear()
         Add-CapsuleRun "T3 DB not found" $Theme.TextSecondary $false
         $tooltip = ("Not found: {0}" -f $payload.dbPath)
-    } elseif ($null -ne $live) {
+    } elseif ($null -ne $live -and $script:Config.displayMode -eq "latestTurn") {
         $StatusDot.Fill = (Brush-FromHex $Theme.Accent)
         $ctxPct = $null
         if ($null -ne $live.contextMaxTokens -and [double]$live.contextMaxTokens -gt 0) {
             $ctxPct = [math]::Min(100.0, ([double]$live.contextUsedTokens / [double]$live.contextMaxTokens) * 100.0)
         }
-        Set-CapsuleRunning $live.elapsedSeconds $live.cacheHitRate $ctxPct
-        $tooltip = ("{0} ({1}/{2})" -f $live.threadTitle, $live.provider, $live.model)
+        $speed = $live.liveActiveTokPerSec
+        $label = "Live"
+        $tooltip = ("Live turn: {0} ({1}/{2})" -f $live.threadTitle, $live.provider, $live.model)
+        if ($null -eq $speed -and $payload.latestTurn.isSpeedMeasured) {
+            $label = "Last"
+            $speed = $payload.latestTurn.activeTokPerSec
+            $tooltip = ("Last measured speed: {0} ({1}). Cache and context: {2} (live)." -f $payload.latestTurn.threadTitle, $payload.latestTurn.model, $live.threadTitle)
+        }
+        Set-CapsuleRunning $label $speed $live.cacheHitRate $ctxPct
     } else {
         $StatusDot.Fill = (Brush-FromHex $Theme.Green)
         switch ($script:Config.displayMode) {
@@ -1187,7 +1211,12 @@ function Refresh-Stats {
             default {
                 if ($null -ne $payload.latestTurn) {
                     $lt = $payload.latestTurn
-                    Set-CapsuleSpeedAndCache "" $lt.activeTokPerSec $lt.cacheHitRate
+                    $ctxPct = $null
+                    $ctxTurn = $payload.windowTurn
+                    if ($ctxTurn.maxTokens -gt 0) {
+                        $ctxPct = [math]::Min(100.0, 100.0 * $ctxTurn.usedTokens / $ctxTurn.maxTokens)
+                    }
+                    Set-CapsuleRunning "Last" $lt.activeTokPerSec $lt.cacheHitRate $ctxPct
                     $tooltip = ("Latest turn: {0} ({1}) | E2E {2}" -f $lt.threadTitle, $lt.model, (Fmt-Speed $lt.e2eTokPerSec))
                 } else {
                     Set-CapsuleSpeedAndCache "" $null $null
@@ -1199,7 +1228,7 @@ function Refresh-Stats {
 
     $CapsuleBorder.ToolTip = $tooltip
     if ($null -ne $live) {
-        $trayText = ("T3: {0} | Cache {1}" -f (Fmt-Sec $live.elapsedSeconds), (Fmt-PctShort $live.cacheHitRate))
+        $trayText = -join $CapsuleTextBlock.Inlines.Text
     } elseif ($null -ne $payload.latestTurn) {
         $trayText = ("T3: {0} tok/s | Cache {1}" -f (Fmt-SpeedShort $payload.latestTurn.activeTokPerSec), (Fmt-PctShort $payload.latestTurn.cacheHitRate))
     } else {
@@ -1307,6 +1336,18 @@ $miModeThread = New-Object System.Windows.Forms.ToolStripMenuItem("Active Thread
 $miMode24h = New-Object System.Windows.Forms.ToolStripMenuItem("Last 24h")
 $miModeAll = New-Object System.Windows.Forms.ToolStripMenuItem("All Time")
 [void]$miModeParent.DropDownItems.AddRange(@($miModeLatest, $miModeThread, $miMode24h, $miModeAll))
+$miFontSize = New-Object System.Windows.Forms.ToolStripMenuItem("Capsule Font Size")
+foreach ($size in $CapsuleFontSizes) {
+    $item = $miFontSize.DropDownItems.Add([string]$size)
+    $item.Tag = $size
+    $item.Add_Click({
+        param($sender, $e)
+        $script:Config.capsuleFontSize = $sender.Tag
+        Update-CapsuleFontSize
+        Restore-HudPosition
+        Save-HudConfig
+    })
+}
 $miResetPos = New-Object System.Windows.Forms.ToolStripMenuItem("Reset Capsule Position")
 $miRefresh = New-Object System.Windows.Forms.ToolStripMenuItem("Refresh Now")
 $miOpenWeb = New-Object System.Windows.Forms.ToolStripMenuItem("Open Web Dashboard")
@@ -1316,6 +1357,7 @@ $miQuit = New-Object System.Windows.Forms.ToolStripMenuItem("Quit T3 Token HUD")
     $miToggleHud,
     $miOnlyT3,
     $miModeParent,
+    $miFontSize,
     (New-Object System.Windows.Forms.ToolStripSeparator),
     $miResetPos,
     $miRefresh,
@@ -1331,6 +1373,9 @@ function Sync-MenuChecks {
         $miToggleHud.Text = "Show Floating Capsule"
     }
     $miOnlyT3.Checked = [bool]$script:Config.onlyWhenT3Front
+    foreach ($item in $miFontSize.DropDownItems) {
+        $item.Checked = ($item.Tag -eq $script:Config.capsuleFontSize)
+    }
     $miModeLatest.Checked = ($script:Config.displayMode -eq "latestTurn")
     $miModeThread.Checked = ($script:Config.displayMode -eq "activeThread")
     $miMode24h.Checked = ($script:Config.displayMode -eq "summary24h")

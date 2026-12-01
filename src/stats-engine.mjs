@@ -671,10 +671,13 @@ export function getStats(options = {}) {
       activeSeconds = activeMs / 1000;
     }
 
+    // A running turn's tokenUsage can describe only its latest model request.
+    // Its output count cannot be divided by the duration of the whole turn.
+    const hasTimedOutput = tokens.outputTokens > 0 && (!isRunning || tokens.usageSource === 'turnTokenUsage');
     const e2eTokPerSec =
-      tokens.outputTokens > 0 && totalSeconds >= 0.05 ? tokens.outputTokens / totalSeconds : null;
+      hasTimedOutput && totalSeconds >= 0.05 ? tokens.outputTokens / totalSeconds : null;
     const activeTokPerSec =
-      tokens.outputTokens > 0 && activeSeconds >= 0.05 ? tokens.outputTokens / activeSeconds : null;
+      hasTimedOutput && activeSeconds >= 0.05 ? tokens.outputTokens / activeSeconds : null;
 
     const isSpeedMeasured =
       !isRunning &&
@@ -838,6 +841,14 @@ export function getStats(options = {}) {
 
   const stripInternal = ({ startedAtMs: _s, completedAtMs: _c, ...rest }) => rest;
   const recentTurns = filteredTurns.slice(-limit).reverse().map(stripInternal);
+  let windowTurns;
+  if (typeof options.windowTitle === 'string') {
+    const matches = [...threadsMap.values()].filter((thread) =>
+      options.windowTitle === `${thread.projectTitle} / ${thread.threadTitle}`);
+    windowTurns = matches.length === 1
+      ? allTurns.filter((turn) => turn.threadId === matches[0].threadId)
+      : [];
+  }
 
   return {
     generatedAt: new Date(nowMs).toISOString(),
@@ -862,6 +873,7 @@ export function getStats(options = {}) {
     byProject,
     timeseries: timeseries.slice(-200),
     turns: recentTurns,
+    ...(windowTurns && { windowTurns }),
     filterOptions: {
       providers: [...providersSet].sort(),
       models: [...modelsSet].sort(),

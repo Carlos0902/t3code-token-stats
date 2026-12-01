@@ -386,6 +386,8 @@ test('getStats computes active vs E2E speed, cache hit rate, liveRuns, and filte
 
     assert.equal(stats.liveRuns.length, 1);
     assert.equal(stats.liveRuns[0].contextUsedTokens, 50000);
+    assert.equal(stats.liveRuns[0].liveActiveTokPerSec, null);
+    assert.equal(stats.liveRuns[0].liveE2eTokPerSec, null);
     assert.equal(stats.liveRuns[0].contextMaxTokens, 200000);
     assert.ok(Math.abs(stats.liveRuns[0].cacheHitRate - 0.9) < 1e-6);
 
@@ -626,6 +628,14 @@ test('Swift T3TokenHUD --dump-json matches Node stats-engine on fixture and live
     );
     assert.equal(swiftStats.liveRuns.length, 1);
     assert.equal(swiftStats.liveRuns[0].contextUsedTokens, 50000);
+    assert.equal(swiftStats.liveRuns[0].liveActiveTokPerSec, null);
+    for (const title of ['Alpha App / Optimize Cache & Speed', 'Unknown window']) {
+      const scoped = await runDump(['--data-dir', dir, '--window-title', title]);
+      const expected = getStats({ dataDir: dir, windowTitle: title }).windowTurns;
+      assert.deepEqual(scoped.recentTurns.map(t => t.providerTurnId),
+        expected.reverse().slice(0, 12).map(t => t.providerTurnId));
+      assert.equal(scoped.summary.measuredTurns, nodeStats.summary.measuredTurns);
+    }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

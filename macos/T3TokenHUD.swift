@@ -1,3 +1,4 @@
+import ApplicationServices
 import AppKit
 import Foundation
 import SQLite3
@@ -370,7 +371,7 @@ enum StatsReader {
         }
     }
 
-    static func loadStats(dataDir overrideDir: String? = nil, range: String = "all") -> StatsPayload {
+    static func loadStats(dataDir overrideDir: String? = nil, range: String = "all", windowTitle: String? = nil) -> StatsPayload {
         let dataDir = resolveDataDir(overrideDir)
         let dbPath = (dataDir as NSString).appendingPathComponent("statev2.sqlite")
         let now = Date()
@@ -599,9 +600,10 @@ enum StatsReader {
                     activeSeconds = activeMs / 1000.0
                 }
 
-                let e2eTokPerSec: Double? = (tokens.outputTokens > 0 && totalSeconds >= 0.05)
+                let hasTimedOutput = tokens.outputTokens > 0 && (!isRunning || tokens.usageSource == "turnTokenUsage")
+                let e2eTokPerSec: Double? = (hasTimedOutput && totalSeconds >= 0.05)
                     ? Double(tokens.outputTokens) / totalSeconds : nil
-                let activeTokPerSec: Double? = (tokens.outputTokens > 0 && activeSeconds >= 0.05)
+                let activeTokPerSec: Double? = (hasTimedOutput && activeSeconds >= 0.05)
                     ? Double(tokens.outputTokens) / activeSeconds : nil
 
                 let isSpeedMeasured = !isRunning
@@ -719,6 +721,12 @@ enum StatsReader {
                 return $0.totalTurns > $1.totalTurns
             }
 
+        if let windowTitle {
+            let ids = Set(allTurns.filter { $0.projectTitle + " / " + $0.threadTitle == windowTitle }.map { $0.threadId })
+            let selected = ids.count == 1 ? ids.first : nil
+            allTurns.removeAll { $0.threadId != selected }
+            liveRuns.removeAll { $0.threadId != selected }
+        }
         let latestMeasured = allTurns.last { $0.isSpeedMeasured } ?? allTurns.last { $0.status != "running" }
         let activeThreadId = liveRuns.last?.threadId ?? allTurns.last?.threadId
         var activeThreadStats: ThreadStats? = nil
@@ -847,8 +855,13 @@ enum Prefs {
 // MARK: - Floating Capsule UI
 
 enum CapsuleTextBuilder {
-    private static let numFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
-    private static let labelFont = NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .medium)
+    static let sizes = [12, 14, 16, 20, 24]
+    static var size: CGFloat {
+        let saved = UserDefaults.standard.integer(forKey: "t3hud.capsuleFontSize")
+        return CGFloat(sizes.contains(saved) ? saved : 16)
+    }
+    private static var numFont: NSFont { .monospacedDigitSystemFont(ofSize: size, weight: .semibold) }
+    private static var labelFont: NSFont { .monospacedDigitSystemFont(ofSize: size, weight: .medium) }
 
     static func cacheColor(for rate: Double?) -> NSColor {
         guard let rate, rate.isFinite else { return .labelColor }
@@ -871,7 +884,7 @@ enum CapsuleTextBuilder {
         return out
     }
 
-    static func speedAndCache(prefix: String? = nil, speed: Double?, cacheRate: Double?) -> NSAttributedString {
+    static func speedAndCache(prefix: String? = nil, speed: Double?, cacheRate: Double?, ctxPct: Double? = nil) -> NSAttributedString {
         var parts: [(String, NSFont, NSColor)] = []
         if let prefix, !prefix.isEmpty {
             parts.append(("\(prefix) ", labelFont, .secondaryLabelColor))
@@ -882,17 +895,6 @@ enum CapsuleTextBuilder {
         parts.append(("  ·  ", labelFont, .tertiaryLabelColor))
         parts.append(("Cache ", labelFont, .secondaryLabelColor))
         parts.append((Fmt.pct(cacheRate), numFont, cacheColor(for: cacheRate)))
-        return build(parts: parts)
-    }
-
-    static func running(elapsed: Double, cacheRate: Double?, ctxPct: Double?) -> NSAttributedString {
-        var parts: [(String, NSFont, NSColor)] = [
-            ("Live ", labelFont, .systemBlue),
-            (Fmt.sec(elapsed), numFont, .labelColor),
-            ("  ·  ", labelFont, .tertiaryLabelColor),
-            ("Cache ", labelFont, .secondaryLabelColor),
-            (Fmt.pct(cacheRate), numFont, cacheColor(for: cacheRate)),
-        ]
         if let ctxPct {
             parts.append(("  ·  ", labelFont, .tertiaryLabelColor))
             parts.append((String(format: "%.0f%%", ctxPct), numFont, .labelColor))
@@ -982,8 +984,8 @@ final class DraggableCapsuleView: NSView {
         dotView.layer?.backgroundColor = dotColor.cgColor
         self.toolTip = tooltip
         let textWidth = ceil(attributedText.size().width)
-        let width = min(max(textWidth + 38, 150), 380)
-        return NSSize(width: width, height: 30)
+        let width = min(max(textWidth + 38, 150), 380 * CapsuleTextBuilder.size / 12)
+        return NSSize(width: width, height: max(30, ceil(attributedText.size().height) + 10))
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -1386,7 +1388,7 @@ private struct PopoverContentView: View {
             CardContainer {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("Active Speed")
+                        Text("Avg Active Speed")
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -1727,10 +1729,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return NSPoint(x: x, y: y)
     }
 
+    private var selectedTitle = ""
+    private var requestedAccessibility = false
+
+    private func frontThreadTitle() -> String {
+        guard isT3CodeFrontmost(), let app = NSWorkspace.shared.frontmostApplication else { return selectedTitle }
+        if !AXIsProcessTrusted() {
+            if !requestedAccessibility {
+                requestedAccessibility = true
+                let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+                _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+            }
+            return ""
+        }
+        var window: CFTypeRef?
+        var title: CFTypeRef?
+        let application = AXUIElementCreateApplication(app.processIdentifier)
+        guard AXUIElementCopyAttributeValue(application, kAXFocusedWindowAttribute as CFString, &window) == .success,
+              let window, CFGetTypeID(window) == AXUIElementGetTypeID(),
+              AXUIElementCopyAttributeValue(window as! AXUIElement, kAXTitleAttribute as CFString, &title) == .success
+        else { return "" }
+        return title as? String ?? ""
+    }
+
     private func pollTick() {
         let fp = StatsReader.getDbFingerprint(dataDir: dataDir)
         let hasLive = !(cachedPayload?.liveRuns.isEmpty ?? true)
-        if fp != lastFingerprint || hasLive {
+        if fp != lastFingerprint || hasLive || frontThreadTitle() != selectedTitle {
             refreshStats(force: true)
         }
     }
@@ -1753,14 +1778,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         lastFingerprint = fp
 
-        let queryRange: String
-        if displayMode == .summary24h && popoverStore.selectedRange == "all" && !popover.isShown {
-            queryRange = "24h"
-        } else {
-            queryRange = popoverStore.selectedRange
-        }
-
-        let payload = StatsReader.loadStats(dataDir: dataDir, range: queryRange)
+        let queryRange = popoverStore.selectedRange
+        selectedTitle = frontThreadTitle()
+        let payload = StatsReader.loadStats(dataDir: dataDir, range: queryRange, windowTitle: selectedTitle)
         cachedPayload = payload
 
         // Compute capsule attributed text & status color
@@ -1772,13 +1792,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             capsuleAttr = CapsuleTextBuilder.plain("T3 DB not found")
             dotColor = .systemGray
             tooltip = "Not found: \(payload.dbPath)"
-        } else if let live = payload.liveRuns.last {
+        } else if displayMode == .latestTurn, let live = payload.liveRuns.last {
             dotColor = .systemBlue
             let ctxPct: Double? = (live.contextMaxTokens ?? 0) > 0
                 ? min(100.0, Double(live.contextUsedTokens) / Double(live.contextMaxTokens!) * 100.0)
                 : nil
-            capsuleAttr = CapsuleTextBuilder.running(
-                elapsed: live.elapsedSeconds,
+            capsuleAttr = CapsuleTextBuilder.speedAndCache(
+                prefix: live.liveActiveTokPerSec == nil && payload.latestTurn?.isSpeedMeasured == true ? "Last" : "Live",
+                speed: live.liveActiveTokPerSec ?? payload.latestTurn?.activeTokPerSec,
                 cacheRate: live.cacheHitRate,
                 ctxPct: ctxPct
             )
@@ -1789,8 +1810,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .latestTurn:
                 if let t = payload.latestTurn {
                     capsuleAttr = CapsuleTextBuilder.speedAndCache(
-                        speed: t.activeTokPerSec,
-                        cacheRate: t.cacheHitRate
+                        prefix: "Last", speed: t.activeTokPerSec,
+                        cacheRate: t.cacheHitRate, ctxPct: payload.recentTurns.first.flatMap { turn in
+                            guard let max = turn.maxTokens, max > 0 else { return nil }
+                            return min(100, 100 * Double(turn.usedTokens) / Double(max))
+                        }
                     )
                     tooltip = "Latest turn: \(t.threadTitle) (\(t.model))\nE2E: \(Fmt.speed(t.e2eTokPerSec)) | Active \(Fmt.sec(t.activeSeconds))"
                 } else {
@@ -1842,12 +1866,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let btn = statusItem.button {
             if !showMenuBarText {
                 btn.title = "⚡"
-            } else if let live = payload.liveRuns.last {
-                btn.title = "⚡\(Fmt.sec(live.elapsedSeconds)) · \(Fmt.pctShort(live.cacheHitRate))"
-            } else if let t = payload.latestTurn {
-                btn.title = "⚡\(Fmt.speedShort(t.activeTokPerSec)) · \(Fmt.pctShort(t.cacheHitRate))"
             } else {
-                btn.title = "⚡ --"
+                btn.title = capsuleAttr.string
             }
             btn.toolTip = tooltip
         }
@@ -1910,6 +1930,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let modeParent = NSMenuItem(title: "Capsule Display Mode", action: nil, keyEquivalent: "")
         modeParent.submenu = modeMenu
         menu.addItem(modeParent)
+        let fonts = NSMenu()
+        for size in CapsuleTextBuilder.sizes {
+            let item = fonts.addItem(withTitle: String(size), action: #selector(selectFontSize(_:)), keyEquivalent: "")
+            item.tag = size
+            item.target = self
+            item.state = CGFloat(size) == CapsuleTextBuilder.size ? .on : .off
+        }
+        let fontMenu = NSMenuItem(title: "Capsule Font Size", action: nil, keyEquivalent: "")
+        fontMenu.submenu = fonts
+        menu.addItem(fontMenu)
 
         let menuBarTextItem = NSMenuItem(
             title: "Show Metrics in Menu Bar",
@@ -1951,6 +1981,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func toggleOnlyWhenT3Front() {
         onlyWhenT3Front = !onlyWhenT3Front
         updateHudVisibility()
+    }
+
+    @objc private func selectFontSize(_ sender: NSMenuItem) {
+        UserDefaults.standard.set(sender.tag, forKey: "t3hud.capsuleFontSize")
+        refreshStats(force: true)
     }
 
     @objc private func selectDisplayMode(_ sender: NSMenuItem) {
@@ -2032,11 +2067,15 @@ func runEntryPoint() {
     let args = CommandLine.arguments
     if args.contains("--dump-json") {
         var dataDir: String? = nil
+        var windowTitle: String?
         var range = "all"
         var i = 1
         while i < args.count {
             if args[i] == "--data-dir", i + 1 < args.count {
                 dataDir = args[i + 1]
+                i += 2
+            } else if args[i] == "--window-title", i + 1 < args.count {
+                windowTitle = args[i + 1]
                 i += 2
             } else if args[i] == "--range", i + 1 < args.count {
                 range = args[i + 1]
@@ -2045,7 +2084,7 @@ func runEntryPoint() {
                 i += 1
             }
         }
-        let payload = StatsReader.loadStats(dataDir: dataDir, range: range)
+        let payload = StatsReader.loadStats(dataDir: dataDir, range: range, windowTitle: windowTitle)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         if let data = try? encoder.encode(payload), let str = String(data: data, encoding: .utf8) {
