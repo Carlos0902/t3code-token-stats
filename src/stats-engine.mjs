@@ -365,7 +365,7 @@ export function readUsageScanCache(overrideDir) {
     cacheHitRate: totalInputTokens > 0 ? cachedInputTokens / totalInputTokens : null,
     earliestAt: earliestMs !== null ? new Date(earliestMs).toISOString() : null,
     latestAt: latestMs !== null ? new Date(latestMs).toISOString() : null,
-    note: '历史扫描缓存仅包含请求级 token 与缓存统计，无单次请求开始时间戳，因此不包含 tok/s 速度统计。',
+    note: 'Historical usage scan cache records per-request token & cache counts without request start timestamps, so tok/s speed is not included.',
     byProvider: [...byProviderMap.values()]
       .map(finalizeBucket)
       .sort((a, b) => b.totalInputTokens - a.totalInputTokens),
@@ -624,9 +624,9 @@ export function getStats(options = {}) {
       'unknown';
 
     const threadId = row.thread_id;
-    const threadTitle = row.thread_title || threadId || '未命名线程';
+    const threadTitle = row.thread_title || threadId || 'Untitled Thread';
     const projectId = row.project_id || 'unknown';
-    const projectTitle = row.project_title || '未关联项目';
+    const projectTitle = row.project_title || 'No Project';
 
     providersSet.add(provider);
     modelsSet.add(model);

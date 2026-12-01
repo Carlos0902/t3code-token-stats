@@ -4,11 +4,11 @@
  */
 export function renderDashboardHtml() {
   return `<!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>T3 Code Token 速度与缓存命中率监控</title>
+  <title>T3 Code Token Speed &amp; Cache Hit Rate</title>
   <style>
     :root {
       --bg: #0c0e12;
@@ -30,7 +30,7 @@ export function renderDashboardHtml() {
       --red-soft: rgba(248, 113, 113, 0.14);
       --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
 
     html[data-theme="light"] {
@@ -286,38 +286,38 @@ export function renderDashboardHtml() {
       <div class="brand">
         <span class="brand-dot"></span>
         <div>
-          <div class="brand-title">T3 Code Token 速度与缓存命中率监控</div>
-          <div class="brand-sub" id="subtitleText">正在读取本地 statev2.sqlite ...</div>
+          <div class="brand-title">T3 Code Token Speed &amp; Cache Monitor</div>
+          <div class="brand-sub" id="subtitleText">Reading local statev2.sqlite ...</div>
         </div>
       </div>
 
       <div class="controls">
         <span class="sse-badge reconnecting" id="sseBadge">
           <span class="sse-dot"></span>
-          <span id="sseLabel">连接中...</span>
+          <span id="sseLabel">Connecting...</span>
         </span>
 
         <div class="pill-group" id="rangeGroup">
           <button class="pill-btn" data-range="24h">24h</button>
           <button class="pill-btn" data-range="7d">7d</button>
           <button class="pill-btn" data-range="30d">30d</button>
-          <button class="pill-btn active" data-range="all">全部</button>
+          <button class="pill-btn active" data-range="all">All</button>
         </div>
 
-        <select id="providerSelect" title="按 Provider 筛选">
-          <option value="">全部 Provider</option>
+        <select id="providerSelect" title="Filter by Provider">
+          <option value="">All Providers</option>
         </select>
 
-        <select id="modelSelect" title="按模型筛选">
-          <option value="">全部模型</option>
+        <select id="modelSelect" title="Filter by Model">
+          <option value="">All Models</option>
         </select>
 
-        <select id="projectSelect" title="按项目筛选">
-          <option value="">全部项目</option>
+        <select id="projectSelect" title="Filter by Project">
+          <option value="">All Projects</option>
         </select>
 
-        <button class="btn" id="refreshBtn" title="立即刷新数据">刷新</button>
-        <button class="btn" id="themeBtn" title="切换深浅色主题">浅色</button>
+        <button class="btn" id="refreshBtn" title="Refresh now">Refresh</button>
+        <button class="btn" id="themeBtn" title="Toggle light/dark theme">Light</button>
       </div>
     </header>
 
@@ -325,8 +325,8 @@ export function renderDashboardHtml() {
 
     <section class="live-banner" id="liveBanner" style="display:none;">
       <div class="live-banner-head">
-        <span>● 运行中会话实时观测 (<span id="liveCount">0</span>)</span>
-        <span class="num" id="liveTickText">实时采样中</span>
+        <span>● Live Sessions (<span id="liveCount">0</span>)</span>
+        <span class="num" id="liveTickText">Sampling live</span>
       </div>
       <div class="live-grid" id="liveGrid"></div>
     </section>
@@ -334,49 +334,49 @@ export function renderDashboardHtml() {
     <section class="kpi-grid">
       <div class="card">
         <div class="kpi-label">
-          <span>净模型输出速度 (Active)</span>
-          <span class="badge info">扣除工具耗时</span>
+          <span>Active Model Speed</span>
+          <span class="badge info">Excl. tool wait</span>
         </div>
         <div class="kpi-value num" id="kpiActiveSpeed">—</div>
-        <div class="kpi-sub num" id="kpiActiveSub">中位数 — · 端到端 —</div>
+        <div class="kpi-sub num" id="kpiActiveSub">Median — · E2E —</div>
       </div>
 
       <div class="card">
         <div class="kpi-label">
-          <span>Prompt 缓存命中率</span>
-          <span class="badge ok" id="kpiCacheBadge">加权</span>
+          <span>Prompt Cache Hit Rate</span>
+          <span class="badge ok" id="kpiCacheBadge">Weighted</span>
         </div>
         <div class="kpi-value num" id="kpiCacheRate">—</div>
         <div class="progress-track"><div class="progress-fill" id="kpiCacheBar" style="width:0%"></div></div>
-        <div class="kpi-sub num" id="kpiCacheSub">已命中 — / 总输入 —</div>
+        <div class="kpi-sub num" id="kpiCacheSub">Cached — / Total Input —</div>
       </div>
 
       <div class="card">
         <div class="kpi-label">
-          <span>累计输出 Token</span>
+          <span>Output Tokens</span>
           <span class="badge">Output</span>
         </div>
         <div class="kpi-value num" id="kpiOutputTokens">—</div>
-        <div class="kpi-sub num" id="kpiOutputSub">含推理 — · 净推理时长 —</div>
+        <div class="kpi-sub num" id="kpiOutputSub">Reasoning — · Active Time —</div>
       </div>
 
       <div class="card">
         <div class="kpi-label">
-          <span>统计轮次覆盖</span>
+          <span>Turns Coverage</span>
           <span class="badge">Turns</span>
         </div>
         <div class="kpi-value num" id="kpiTurnsCount">—</div>
-        <div class="kpi-sub num" id="kpiTurnsSub">有效测速 — · 不可用 —</div>
+        <div class="kpi-sub num" id="kpiTurnsSub">Unavailable — · Running —</div>
       </div>
     </section>
 
     <section class="charts-grid">
       <div class="card">
         <div class="chart-header">
-          <div class="chart-title">Token 生成速度趋势 (tok/s)</div>
+          <div class="chart-title">Token Speed Trend (tok/s)</div>
           <div class="chart-legend">
-            <span><span class="legend-swatch" style="background:var(--accent)"></span>净模型速度</span>
-            <span><span class="legend-swatch" style="border-top:2px dashed var(--amber);height:0"></span>端到端速度</span>
+            <span><span class="legend-swatch" style="background:var(--accent)"></span>Active Speed</span>
+            <span><span class="legend-swatch" style="border-top:2px dashed var(--amber);height:0"></span>E2E Speed</span>
           </div>
         </div>
         <div class="chart-wrap" id="speedChartWrap"></div>
@@ -384,9 +384,9 @@ export function renderDashboardHtml() {
 
       <div class="card">
         <div class="chart-header">
-          <div class="chart-title">缓存命中率趋势 (%)</div>
+          <div class="chart-title">Cache Hit Rate Trend (%)</div>
           <div class="chart-legend">
-            <span><span class="legend-swatch" style="background:var(--green)"></span>单轮命中率 (0% - 100%)</span>
+            <span><span class="legend-swatch" style="background:var(--green)"></span>Per-Turn Hit Rate (0% - 100%)</span>
           </div>
         </div>
         <div class="chart-wrap" id="cacheChartWrap"></div>
@@ -396,13 +396,13 @@ export function renderDashboardHtml() {
     <section class="panel">
       <div class="panel-header">
         <div class="tabs" id="tabGroup">
-          <button class="tab-btn active" data-tab="models">按模型汇总</button>
-          <button class="tab-btn" data-tab="threads">按线程汇总</button>
-          <button class="tab-btn" data-tab="turns">逐轮明细</button>
-          <button class="tab-btn" data-tab="history">历史扫描缓存</button>
+          <button class="tab-btn active" data-tab="models">By Model</button>
+          <button class="tab-btn" data-tab="threads">By Thread</button>
+          <button class="tab-btn" data-tab="turns">Recent Turns</button>
+          <button class="tab-btn" data-tab="history">Scan Cache</button>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
-          <input type="text" id="searchInput" placeholder="搜索线程 / 模型 / 项目..." style="width:190px;" />
+          <input type="text" id="searchInput" placeholder="Search thread / model / project..." style="width:210px;" />
         </div>
       </div>
       <div id="tabBody"></div>
@@ -477,18 +477,18 @@ export function renderDashboardHtml() {
     };
 
     function statusBadge(turn) {
-      if (turn.status === 'running') return '<span class="badge info">运行中</span>';
-      if (turn.usageSource === 'unavailable') return '<span class="badge">用量不可用</span>';
-      if (turn.status === 'completed') return '<span class="badge ok">已完成</span>';
-      if (turn.status === 'failed') return '<span class="badge err">失败/中止</span>';
-      if (turn.status === 'interrupted') return '<span class="badge warn">已中断</span>';
-      return '<span class="badge">' + escapeHtml(turn.status || '未知') + '</span>';
+      if (turn.status === 'running') return '<span class="badge info">Running</span>';
+      if (turn.usageSource === 'unavailable') return '<span class="badge">Unavailable</span>';
+      if (turn.status === 'completed') return '<span class="badge ok">Completed</span>';
+      if (turn.status === 'failed') return '<span class="badge err">Failed</span>';
+      if (turn.status === 'interrupted') return '<span class="badge warn">Interrupted</span>';
+      return '<span class="badge">' + escapeHtml(turn.status || 'Unknown') + '</span>';
     }
 
     function applySavedTheme() {
       const saved = localStorage.getItem('t3-token-stats-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', saved);
-      document.getElementById('themeBtn').textContent = saved === 'dark' ? '浅色' : '深色';
+      document.getElementById('themeBtn').textContent = saved === 'dark' ? 'Light' : 'Dark';
     }
 
     document.getElementById('themeBtn').addEventListener('click', () => {
@@ -496,7 +496,7 @@ export function renderDashboardHtml() {
       const next = cur === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
       localStorage.setItem('t3-token-stats-theme', next);
-      document.getElementById('themeBtn').textContent = next === 'dark' ? '浅色' : '深色';
+      document.getElementById('themeBtn').textContent = next === 'dark' ? 'Light' : 'Dark';
     });
 
     function buildQueryParams() {
@@ -520,7 +520,7 @@ export function renderDashboardHtml() {
         state.data = await res.json();
         renderAll();
       } catch (err) {
-        document.getElementById('subtitleText').textContent = '加载失败: ' + err.message;
+        document.getElementById('subtitleText').textContent = 'Load failed: ' + err.message;
       } finally {
         state.fetching = false;
       }
@@ -543,16 +543,16 @@ export function renderDashboardHtml() {
       const chips = [];
       if (state.threadId) {
         chips.push(
-          '<span class="chip">线程: ' +
+          '<span class="chip">Thread: ' +
           escapeHtml(state.threadTitle || state.threadId) +
-          ' <button type="button" data-clear="thread" title="清除线程筛选">×</button></span>'
+          ' <button type="button" data-clear="thread" title="Clear thread filter">×</button></span>'
         );
       }
       if (state.query) {
         chips.push(
-          '<span class="chip">关键词: ' +
+          '<span class="chip">Query: ' +
           escapeHtml(state.query) +
-          ' <button type="button" data-clear="query" title="清除关键词">×</button></span>'
+          ' <button type="button" data-clear="query" title="Clear search query">×</button></span>'
         );
       }
       if (!chips.length) {
@@ -596,12 +596,12 @@ export function renderDashboardHtml() {
           '</div>' +
           '<div class="live-meta num">' +
             '<span>Provider: ' + escapeHtml(run.provider) + '</span>' +
-            '<span>耗时: ' + fmtSec(run.elapsedSeconds) + '</span>' +
-            '<span>命中率: ' + fmtPct(run.cacheHitRate) + '</span>' +
-            '<span>已输出: ' + fmtNum(run.outputTokens) + '</span>' +
+            '<span>Elapsed: ' + fmtSec(run.elapsedSeconds) + '</span>' +
+            '<span>Cache Hit: ' + fmtPct(run.cacheHitRate) + '</span>' +
+            '<span>Output: ' + fmtNum(run.outputTokens) + '</span>' +
           '</div>' +
           (ctxPct !== null
-            ? '<div style="font-size:11px;color:var(--text-muted);" class="num">上下文: ' +
+            ? '<div style="font-size:11px;color:var(--text-muted);" class="num">Context: ' +
               fmtCompact(run.contextUsedTokens) + ' / ' + fmtCompact(run.contextMaxTokens) + ' (' + ctxPct.toFixed(1) + '%)' +
               '<div class="progress-track"><div class="progress-fill accent" style="width:' + ctxPct.toFixed(1) + '%"></div></div></div>'
             : '') +
@@ -612,7 +612,7 @@ export function renderDashboardHtml() {
     function renderKpis(summary) {
       document.getElementById('kpiActiveSpeed').textContent = fmtSpeed(summary.weightedActiveTokPerSec);
       document.getElementById('kpiActiveSub').textContent =
-        '中位数 ' + fmtSpeed(summary.medianActiveTokPerSec) +
+        'Median ' + fmtSpeed(summary.medianActiveTokPerSec) +
         ' · P90 ' + fmtSpeed(summary.p90ActiveTokPerSec) +
         ' · E2E ' + fmtSpeed(summary.weightedE2eTokPerSec);
 
@@ -623,19 +623,19 @@ export function renderDashboardHtml() {
       bar.style.width = pctNum.toFixed(1) + '%';
       bar.className = 'progress-fill ' + (pctNum >= 75 ? '' : pctNum >= 40 ? 'amber' : '');
       document.getElementById('kpiCacheSub').textContent =
-        '已命中 ' + fmtCompact(summary.cachedInputTokens) + ' / 总输入 ' + fmtCompact(summary.totalInputTokens);
+        'Cached ' + fmtCompact(summary.cachedInputTokens) + ' / Input ' + fmtCompact(summary.totalInputTokens);
 
       document.getElementById('kpiOutputTokens').textContent = fmtCompact(summary.totalOutputTokens);
       const reasonPct = summary.totalOutputTokens > 0
         ? ((summary.reasoningTokens / summary.totalOutputTokens) * 100).toFixed(1) + '%'
         : '—';
       document.getElementById('kpiOutputSub').textContent =
-        '含推理 ' + fmtCompact(summary.reasoningTokens) + ' (' + reasonPct + ') · 净推理时长 ' + fmtSec(summary.activeSeconds);
+        'Reasoning ' + fmtCompact(summary.reasoningTokens) + ' (' + reasonPct + ') · Active ' + fmtSec(summary.activeSeconds);
 
       document.getElementById('kpiTurnsCount').textContent =
         fmtNum(summary.measuredTurns) + ' / ' + fmtNum(summary.totalTurns);
       document.getElementById('kpiTurnsSub').textContent =
-        '不可用 ' + fmtNum(summary.unavailableTurns) + ' · 运行中 ' + fmtNum(summary.runningTurns);
+        'Unavailable ' + fmtNum(summary.unavailableTurns) + ' · Running ' + fmtNum(summary.runningTurns);
     }
 
     function showTooltip(evt, html) {
@@ -655,7 +655,7 @@ export function renderDashboardHtml() {
     function renderSpeedChart(points) {
       const wrap = document.getElementById('speedChartWrap');
       if (!points || points.length === 0) {
-        wrap.innerHTML = '<div class="chart-empty">当前筛选下暂无已完成测速的轮次</div>';
+        wrap.innerHTML = '<div class="chart-empty">No completed measured turns match the current filters</div>';
         return;
       }
 
@@ -709,9 +709,9 @@ export function renderDashboardHtml() {
           showTooltip(evt,
             '<div style="font-weight:600;margin-bottom:3px;">' + escapeHtml(p.model) + ' (' + escapeHtml(p.provider) + ')</div>' +
             '<div style="color:var(--text-muted);margin-bottom:4px;">' + escapeHtml(p.threadTitle) + ' · ' + escapeHtml(fmtTime(p.startedAt)) + '</div>' +
-            '<div class="num">净模型速度: <b>' + fmtSpeed(p.activeTokPerSec) + '</b></div>' +
-            '<div class="num">端到端速度: ' + fmtSpeed(p.e2eTokPerSec) + '</div>' +
-            '<div class="num">输出 / 净耗时: ' + fmtNum(p.outputTokens) + ' tok / ' + fmtSec(p.activeSeconds) + '</div>'
+            '<div class="num">Active Speed: <b>' + fmtSpeed(p.activeTokPerSec) + '</b></div>' +
+            '<div class="num">E2E Speed: ' + fmtSpeed(p.e2eTokPerSec) + '</div>' +
+            '<div class="num">Output / Active: ' + fmtNum(p.outputTokens) + ' tok / ' + fmtSec(p.activeSeconds) + '</div>'
           );
         });
         el.addEventListener('mousemove', (evt) => {
@@ -726,7 +726,7 @@ export function renderDashboardHtml() {
       const wrap = document.getElementById('cacheChartWrap');
       const cachePts = (points || []).filter((p) => p.cacheHitRate !== null && p.cacheHitRate !== undefined);
       if (!cachePts.length) {
-        wrap.innerHTML = '<div class="chart-empty">当前筛选下暂无缓存命中率数据</div>';
+        wrap.innerHTML = '<div class="chart-empty">No cache hit rate data matches the current filters</div>';
         return;
       }
 
@@ -774,8 +774,8 @@ export function renderDashboardHtml() {
           showTooltip(evt,
             '<div style="font-weight:600;margin-bottom:3px;">' + escapeHtml(p.model) + ' (' + escapeHtml(p.provider) + ')</div>' +
             '<div style="color:var(--text-muted);margin-bottom:4px;">' + escapeHtml(p.threadTitle) + ' · ' + escapeHtml(fmtTime(p.startedAt)) + '</div>' +
-            '<div class="num">缓存命中率: <b>' + fmtPct(p.cacheHitRate) + '</b></div>' +
-            '<div class="num">总输入 Token: ' + fmtNum(p.totalInputTokens) + '</div>'
+            '<div class="num">Cache Hit Rate: <b>' + fmtPct(p.cacheHitRate) + '</b></div>' +
+            '<div class="num">Total Input Tokens: ' + fmtNum(p.totalInputTokens) + '</div>'
           );
         });
         el.addEventListener('mousemove', (evt) => {
@@ -793,13 +793,13 @@ export function renderDashboardHtml() {
 
       if (state.tab === 'models') {
         if (!d.byModel.length) {
-          body.innerHTML = '<div class="empty-row">当前筛选条件下无模型统计数据</div>';
+          body.innerHTML = '<div class="empty-row">No model stats match the current filters</div>';
           return;
         }
         body.innerHTML = '<div class="table-scroll"><table><thead><tr>' +
-          '<th>Provider</th><th>模型</th><th class="right">有效/总轮次</th>' +
-          '<th class="right">净模型速度</th><th class="right">中位 / P90</th><th class="right">E2E 速度</th>' +
-          '<th class="right">缓存命中率</th><th class="right">已命中 / 总输入</th><th class="right">输出 Token</th>' +
+          '<th>Provider</th><th>Model</th><th class="right">Measured / Total</th>' +
+          '<th class="right">Active Speed</th><th class="right">Median / P90</th><th class="right">E2E Speed</th>' +
+          '<th class="right">Cache Hit</th><th class="right">Cached / Input</th><th class="right">Output</th>' +
           '</tr></thead><tbody>' +
           d.byModel.map((m) =>
             '<tr>' +
@@ -820,12 +820,12 @@ export function renderDashboardHtml() {
 
       if (state.tab === 'threads') {
         if (!d.byThread.length) {
-          body.innerHTML = '<div class="empty-row">当前筛选条件下无线程统计数据</div>';
+          body.innerHTML = '<div class="empty-row">No thread stats match the current filters</div>';
           return;
         }
         body.innerHTML = '<div class="table-scroll"><table><thead><tr>' +
-          '<th>线程标题（点击可钻取筛选）</th><th>项目</th><th>模型</th><th class="right">轮次</th>' +
-          '<th class="right">净模型速度</th><th class="right">缓存命中率</th><th class="right">输出 Token</th><th class="right">最近活动</th>' +
+          '<th>Thread (Click to filter)</th><th>Project</th><th>Models</th><th class="right">Turns</th>' +
+          '<th class="right">Active Speed</th><th class="right">Cache Hit</th><th class="right">Output</th><th class="right">Last Activity</th>' +
           '</tr></thead><tbody>' +
           d.byThread.map((th) =>
             '<tr class="clickable" data-thread-id="' + escapeHtml(th.threadId) + '" data-thread-title="' + escapeHtml(th.threadTitle) + '">' +
@@ -856,13 +856,13 @@ export function renderDashboardHtml() {
 
       if (state.tab === 'turns') {
         if (!d.turns.length) {
-          body.innerHTML = '<div class="empty-row">当前筛选条件下无轮次明细</div>';
+          body.innerHTML = '<div class="empty-row">No turns match the current filters</div>';
           return;
         }
         body.innerHTML = '<div class="table-scroll"><table><thead><tr>' +
-          '<th>开始时间</th><th>状态</th><th>线程</th><th>模型</th>' +
-          '<th class="right">净时长 / 等待</th><th class="right">净速度</th><th class="right">E2E 速度</th>' +
-          '<th class="right">缓存命中率</th><th class="right">缓存 / 总输入</th><th class="right">输出 (推理)</th>' +
+          '<th>Started</th><th>Status</th><th>Thread</th><th>Model</th>' +
+          '<th class="right">Active / Wait</th><th class="right">Active Speed</th><th class="right">E2E Speed</th>' +
+          '<th class="right">Cache Hit</th><th class="right">Cached / Input</th><th class="right">Output (Reason)</th>' +
           '</tr></thead><tbody>' +
           d.turns.map((t) =>
             '<tr>' +
@@ -885,19 +885,19 @@ export function renderDashboardHtml() {
       if (state.tab === 'history') {
         const uc = d.usageCache;
         if (!uc) {
-          body.innerHTML = '<div class="empty-row">未找到 usage-scan-cache-v*.json 历史扫描缓存</div>';
+          body.innerHTML = '<div class="empty-row">No usage-scan-cache-v*.json file found</div>';
           return;
         }
         body.innerHTML =
           '<div class="note-box">' +
-            '数据源: <span class="num">' + escapeHtml(uc.file) + '</span> · 共扫描 <span class="num">' + fmtNum(uc.filesCount) + '</span> 个会话文件 / ' +
-            '<span class="num">' + fmtNum(uc.totalRequests) + '</span> 次底层请求 · 总体缓存命中率 <b class="num" style="color:var(--green);">' + fmtPct(uc.cacheHitRate) + '</b> · ' +
+            'Source: <span class="num">' + escapeHtml(uc.file) + '</span> · Scanned <span class="num">' + fmtNum(uc.filesCount) + '</span> session files / ' +
+            '<span class="num">' + fmtNum(uc.totalRequests) + '</span> requests · Overall Cache Hit <b class="num" style="color:var(--green);">' + fmtPct(uc.cacheHitRate) + '</b> · ' +
             escapeHtml(uc.note) +
           '</div>' +
           '<div class="table-scroll" style="margin-top:10px;"><table><thead><tr>' +
-          '<th>Provider</th><th>模型</th><th class="right">请求数</th>' +
-          '<th class="right">缓存命中率</th><th class="right">已缓存输入</th><th class="right">未缓存输入</th>' +
-          '<th class="right">缓存写入</th><th class="right">输出 (推理)</th>' +
+          '<th>Provider</th><th>Model</th><th class="right">Requests</th>' +
+          '<th class="right">Cache Hit</th><th class="right">Cached Input</th><th class="right">Uncached Input</th>' +
+          '<th class="right">Cache Write</th><th class="right">Output (Reason)</th>' +
           '</tr></thead><tbody>' +
           uc.byModel.map((m) =>
             '<tr>' +
@@ -920,14 +920,14 @@ export function renderDashboardHtml() {
       if (!d) return;
 
       document.getElementById('subtitleText').textContent = d.dbExists
-        ? '只读监控 · 数据源: ' + d.dataDir
-        : '未检测到 statev2.sqlite (' + d.dataDir + ')';
+        ? 'Read-Only Monitor · Source: ' + d.dataDir
+        : 'statev2.sqlite not found (' + d.dataDir + ')';
 
       syncSelectOptions(
         document.getElementById('providerSelect'),
         d.filterOptions.providers || [],
         state.provider,
-        '全部 Provider',
+        'All Providers',
         (x) => x,
         (x) => x
       );
@@ -935,7 +935,7 @@ export function renderDashboardHtml() {
         document.getElementById('modelSelect'),
         d.filterOptions.models || [],
         state.model,
-        '全部模型',
+        'All Models',
         (x) => x,
         (x) => x
       );
@@ -943,7 +943,7 @@ export function renderDashboardHtml() {
         document.getElementById('projectSelect'),
         d.filterOptions.projects || [],
         state.projectId,
-        '全部项目',
+        'All Projects',
         (x) => x.projectId,
         (x) => x.projectTitle
       );
@@ -956,7 +956,7 @@ export function renderDashboardHtml() {
       renderTabBody();
 
       document.getElementById('footerMeta').textContent =
-        '最后刷新: ' + fmtTime(d.generatedAt) + ' · 总等待工具/输入耗时 ' + fmtSec(d.summary.waitSeconds);
+        'Last updated: ' + fmtTime(d.generatedAt) + ' · Total tool/user wait ' + fmtSec(d.summary.waitSeconds);
     }
 
     // Event bindings
@@ -1008,14 +1008,14 @@ export function renderDashboardHtml() {
 
       es.onopen = () => {
         badge.className = 'sse-badge live';
-        label.textContent = '实时同步';
+        label.textContent = 'Live';
       };
       es.addEventListener('update', () => {
         fetchStats();
       });
       es.onerror = () => {
         badge.className = 'sse-badge reconnecting';
-        label.textContent = '重连中...';
+        label.textContent = 'Reconnecting...';
       };
     }
 

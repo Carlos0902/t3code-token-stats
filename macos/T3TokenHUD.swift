@@ -544,11 +544,11 @@ enum StatsReader {
                 let ptPayload = parseJsonDict(columnText(turnStmt, 5)) ?? [:]
                 let runProvider = columnText(turnStmt, 6)
                 let runPayload = parseJsonDict(columnText(turnStmt, 7)) ?? [:]
-                let threadTitle = columnText(turnStmt, 8) ?? (threadId.isEmpty ? "未命名线程" : threadId)
+                let threadTitle = columnText(turnStmt, 8) ?? (threadId.isEmpty ? "Untitled Thread" : threadId)
                 let projectId = columnText(turnStmt, 9) ?? "unknown"
                 let defaultProvider = columnText(turnStmt, 10)
                 let threadPayload = parseJsonDict(columnText(turnStmt, 11)) ?? [:]
-                let projectTitle = columnText(turnStmt, 12) ?? "未关联项目"
+                let projectTitle = columnText(turnStmt, 12) ?? "No Project"
 
                 let startedAtMs = parseIsoMs(startedAt)
                 let completedAtMs = parseIsoMs(completedAt)
@@ -826,10 +826,10 @@ enum HudDisplayMode: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .latestTurn: return "最近一轮 (Latest Turn)"
-        case .activeThread: return "活跃线程 (Active Thread)"
-        case .summary24h: return "24h 汇总"
-        case .summaryAll: return "全部汇总"
+        case .latestTurn: return "Latest Turn"
+        case .activeThread: return "Active Thread"
+        case .summary24h: return "Last 24h"
+        case .summaryAll: return "All Time"
         }
     }
 }
@@ -880,23 +880,23 @@ enum CapsuleTextBuilder {
         parts.append((Fmt.speedShort(speed), numFont, .labelColor))
         parts.append((" tok/s", labelFont, .secondaryLabelColor))
         parts.append(("  ·  ", labelFont, .tertiaryLabelColor))
-        parts.append(("缓存 ", labelFont, .secondaryLabelColor))
+        parts.append(("Cache ", labelFont, .secondaryLabelColor))
         parts.append((Fmt.pct(cacheRate), numFont, cacheColor(for: cacheRate)))
         return build(parts: parts)
     }
 
     static func running(elapsed: Double, cacheRate: Double?, ctxPct: Double?) -> NSAttributedString {
         var parts: [(String, NSFont, NSColor)] = [
-            ("运行中 ", labelFont, .systemBlue),
+            ("Live ", labelFont, .systemBlue),
             (Fmt.sec(elapsed), numFont, .labelColor),
             ("  ·  ", labelFont, .tertiaryLabelColor),
-            ("缓存 ", labelFont, .secondaryLabelColor),
+            ("Cache ", labelFont, .secondaryLabelColor),
             (Fmt.pct(cacheRate), numFont, cacheColor(for: cacheRate)),
         ]
         if let ctxPct {
             parts.append(("  ·  ", labelFont, .tertiaryLabelColor))
-            parts.append(("上下文 ", labelFont, .secondaryLabelColor))
             parts.append((String(format: "%.0f%%", ctxPct), numFont, .labelColor))
+            parts.append((" ctx", labelFont, .secondaryLabelColor))
         }
         return build(parts: parts)
     }
@@ -1163,15 +1163,15 @@ private struct PopoverContentView: View {
                 .foregroundStyle(Color.accentColor)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("T3 Code Token 统计")
+                Text("T3 Code Token Stats")
                     .font(.system(size: 14, weight: .semibold))
                 if let payload = store.payload, !payload.dbExists {
-                    Text("未检测到 statev2.sqlite")
+                    Text("statev2.sqlite not found")
                         .font(.system(size: 11))
                         .foregroundStyle(.red)
                         .lineLimit(1)
                 } else {
-                    Text("数据源: statev2.sqlite · 更新于 \(store.lastUpdatedText)")
+                    Text("Source: statev2.sqlite · Updated \(store.lastUpdatedText)")
                         .font(.system(size: 11).monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -1186,7 +1186,7 @@ private struct PopoverContentView: View {
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
-            .help("立即刷新数据")
+            .help("Refresh now")
         }
     }
 
@@ -1200,7 +1200,7 @@ private struct PopoverContentView: View {
                             Circle()
                                 .fill(Color.accentColor)
                                 .frame(width: 6, height: 6)
-                            Text("运行中")
+                            Text("Live")
                                 .font(.system(size: 10.5, weight: .semibold))
                         }
                         .padding(.horizontal, 7)
@@ -1227,23 +1227,23 @@ private struct PopoverContentView: View {
                     }
 
                     HStack(spacing: 10) {
-                        MiniStatBlock(title: "已耗时", value: Fmt.sec(live.elapsedSeconds), color: Color.accentColor)
-                        MiniStatBlock(title: "缓存命中", value: Fmt.pct(live.cacheHitRate), color: cacheTone(live.cacheHitRate))
+                        MiniStatBlock(title: "Elapsed", value: Fmt.sec(live.elapsedSeconds), color: Color.accentColor)
+                        MiniStatBlock(title: "Cache Hit", value: Fmt.pct(live.cacheHitRate), color: cacheTone(live.cacheHitRate))
                         if let maxT = live.contextMaxTokens, maxT > 0 {
                             let pct = min(100.0, Double(live.contextUsedTokens) / Double(maxT) * 100.0)
-                            MiniStatBlock(title: "上下文占用", value: String(format: "%.1f%%", pct))
+                            MiniStatBlock(title: "Context", value: String(format: "%.1f%%", pct))
                         } else {
-                            MiniStatBlock(title: "已输出", value: "\(Fmt.compact(live.outputTokens)) tok")
+                            MiniStatBlock(title: "Output", value: "\(Fmt.compact(live.outputTokens)) tok")
                         }
                     }
 
                     if let maxT = live.contextMaxTokens, maxT > 0 {
-                        Text("Provider: \(live.provider) · 上下文 \(Fmt.compact(live.contextUsedTokens)) / \(Fmt.compact(maxT))")
+                        Text("Provider: \(live.provider) · Context \(Fmt.compact(live.contextUsedTokens)) / \(Fmt.compact(maxT))")
                             .font(.system(size: 10.5).monospacedDigit())
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     } else {
-                        Text("Provider: \(live.provider) · 已缓存 \(Fmt.compact(live.cachedInputTokens)) / \(Fmt.compact(live.inputTokens))")
+                        Text("Provider: \(live.provider) · Cached \(Fmt.compact(live.cachedInputTokens)) / \(Fmt.compact(live.inputTokens))")
                             .font(.system(size: 10.5).monospacedDigit())
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -1252,7 +1252,7 @@ private struct PopoverContentView: View {
             } else if let latest = store.payload?.latestTurn {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 6) {
-                        Text("最近一轮")
+                        Text("Latest Turn")
                             .font(.system(size: 10.5, weight: .semibold))
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
@@ -1278,12 +1278,12 @@ private struct PopoverContentView: View {
                     }
 
                     HStack(spacing: 10) {
-                        MiniStatBlock(title: "净模型速度", value: Fmt.speed(latest.activeTokPerSec), color: Color.accentColor)
-                        MiniStatBlock(title: "端到端速度", value: Fmt.speed(latest.e2eTokPerSec))
-                        MiniStatBlock(title: "缓存命中率", value: Fmt.pct(latest.cacheHitRate), color: cacheTone(latest.cacheHitRate))
+                        MiniStatBlock(title: "Active Speed", value: Fmt.speed(latest.activeTokPerSec), color: Color.accentColor)
+                        MiniStatBlock(title: "E2E Speed", value: Fmt.speed(latest.e2eTokPerSec))
+                        MiniStatBlock(title: "Cache Hit", value: Fmt.pct(latest.cacheHitRate), color: cacheTone(latest.cacheHitRate))
                     }
 
-                    Text("净推理 \(Fmt.sec(latest.activeSeconds)) · 等待 \(Fmt.sec(latest.waitSeconds)) · 输出 \(Fmt.compact(latest.outputTokens)) · 命中 \(Fmt.compact(latest.cachedInputTokens))/\(Fmt.compact(latest.inputTokens))")
+                    Text("Active \(Fmt.sec(latest.activeSeconds)) · Wait \(Fmt.sec(latest.waitSeconds)) · Out \(Fmt.compact(latest.outputTokens)) · Hit \(Fmt.compact(latest.cachedInputTokens))/\(Fmt.compact(latest.inputTokens))")
                         .font(.system(size: 10.5).monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -1291,9 +1291,9 @@ private struct PopoverContentView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("暂无已完成测速轮次")
+                    Text("No measured turns yet")
                         .font(.system(size: 12, weight: .semibold))
-                    Text("请在 T3 Code 中发起对话后自动采集速度与缓存命中率。")
+                    Text("Start a conversation in T3 Code to begin tracking speed & cache hit rate.")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
@@ -1303,7 +1303,7 @@ private struct PopoverContentView: View {
 
     private var summaryHeaderRow: some View {
         HStack {
-            Text("统计汇总")
+            Text("Summary")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.secondary)
             Spacer()
@@ -1311,7 +1311,7 @@ private struct PopoverContentView: View {
                 Text("24h").tag("24h")
                 Text("7d").tag("7d")
                 Text("30d").tag("30d")
-                Text("全部").tag("all")
+                Text("All").tag("all")
             }
             .pickerStyle(.segmented)
             .controlSize(.small)
@@ -1329,7 +1329,7 @@ private struct PopoverContentView: View {
             CardContainer {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("净模型速度")
+                        Text("Active Speed")
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -1351,8 +1351,8 @@ private struct PopoverContentView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("中位 \(Fmt.speedShort(s?.medianActiveTokPerSec)) · P90 \(Fmt.speedShort(s?.p90ActiveTokPerSec)) tok/s")
-                        Text("端到端 \(Fmt.speed(s?.weightedE2eTokPerSec))")
+                        Text("Median \(Fmt.speedShort(s?.medianActiveTokPerSec)) · P90 \(Fmt.speedShort(s?.p90ActiveTokPerSec)) tok/s")
+                        Text("E2E \(Fmt.speed(s?.weightedE2eTokPerSec))")
                     }
                     .font(.system(size: 10.5).monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -1364,11 +1364,11 @@ private struct PopoverContentView: View {
             CardContainer {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("缓存命中率")
+                        Text("Cache Hit Rate")
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Text("\(s?.measuredTurns ?? 0)/\(s?.totalTurns ?? 0) 轮")
+                        Text("\(s?.measuredTurns ?? 0)/\(s?.totalTurns ?? 0) turns")
                             .font(.system(size: 10.5).monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
@@ -1388,7 +1388,7 @@ private struct PopoverContentView: View {
                     }
                     .frame(height: 5)
 
-                    Text("命中 \(Fmt.compact(s?.cachedInputTokens ?? 0)) / \(Fmt.compact(s?.totalInputTokens ?? 0))")
+                    Text("Hit \(Fmt.compact(s?.cachedInputTokens ?? 0)) / \(Fmt.compact(s?.totalInputTokens ?? 0))")
                         .font(.system(size: 10.5).monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -1403,18 +1403,18 @@ private struct PopoverContentView: View {
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("模型明细 (Top 4)")
+                Text("Top 4 Models")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("净速度 · 缓存命中")
+                Text("Active · Cache")
                     .font(.system(size: 10.5))
                     .foregroundStyle(.tertiary)
             }
 
             CardContainer {
                 if topModels.isEmpty {
-                    Text("暂无模型统计")
+                    Text("No model stats yet")
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -1431,7 +1431,7 @@ private struct PopoverContentView: View {
                                         .font(.system(size: 12, weight: .semibold))
                                         .lineLimit(1)
                                         .truncationMode(.tail)
-                                    Text("\(m.provider) · 输出 \(Fmt.compact(m.totalOutputTokens)) · \(m.measuredTurns)/\(m.totalTurns) 轮")
+                                    Text("\(m.provider) · Out \(Fmt.compact(m.totalOutputTokens)) · \(m.measuredTurns)/\(m.totalTurns) turns")
                                         .font(.system(size: 10.5).monospacedDigit())
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
@@ -1465,19 +1465,19 @@ private struct PopoverContentView: View {
 
     private var footerSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Toggle("仅 T3 Code 前台时显示悬浮胶囊", isOn: onlyT3Binding)
+            Toggle("Only show capsule when T3 Code is active", isOn: onlyT3Binding)
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .font(.system(size: 11.5))
 
             HStack(spacing: 8) {
                 Button(action: { store.onOpenWebDashboard?() }) {
-                    Label("打开 Web 仪表盘", systemImage: "safari")
+                    Label("Open Web Dashboard", systemImage: "safari")
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
 
-                Button(store.hudVisible ? "隐藏胶囊" : "显示胶囊") {
+                Button(store.hudVisible ? "Hide HUD" : "Show HUD") {
                     store.onToggleHudVisible?()
                 }
                 .buttonStyle(.bordered)
@@ -1485,7 +1485,7 @@ private struct PopoverContentView: View {
 
                 Spacer()
 
-                Button("退出") {
+                Button("Quit") {
                     store.onQuit?()
                 }
                 .buttonStyle(.bordered)
@@ -1713,9 +1713,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let tooltip: String
 
         if !payload.dbExists {
-            capsuleAttr = CapsuleTextBuilder.plain("未找到 T3 数据")
+            capsuleAttr = CapsuleTextBuilder.plain("T3 DB not found")
             dotColor = .systemGray
-            tooltip = "未找到 \(payload.dbPath)"
+            tooltip = "Not found: \(payload.dbPath)"
         } else if let live = payload.liveRuns.last {
             dotColor = .systemBlue
             let ctxPct: Double? = (live.contextMaxTokens ?? 0) > 0
@@ -1736,22 +1736,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         speed: t.activeTokPerSec,
                         cacheRate: t.cacheHitRate
                     )
-                    tooltip = "最近一轮: \(t.threadTitle) (\(t.model))\nE2E: \(Fmt.speed(t.e2eTokPerSec)) | 净 \(Fmt.sec(t.activeSeconds))"
+                    tooltip = "Latest turn: \(t.threadTitle) (\(t.model))\nE2E: \(Fmt.speed(t.e2eTokPerSec)) | Active \(Fmt.sec(t.activeSeconds))"
                 } else {
-                    capsuleAttr = CapsuleTextBuilder.plain("⚡ —  ·  缓存 —")
-                    tooltip = "暂无已完成测速轮次"
+                    capsuleAttr = CapsuleTextBuilder.plain("⚡ —  ·  Cache —")
+                    tooltip = "No measured turns yet"
                 }
             case .activeThread:
                 if let th = payload.activeThread {
                     capsuleAttr = CapsuleTextBuilder.speedAndCache(
-                        prefix: "线程",
+                        prefix: "Thread",
                         speed: th.weightedActiveTokPerSec,
                         cacheRate: th.weightedCacheHitRate
                     )
-                    tooltip = "活跃线程: \(th.threadTitle) (\(th.measuredTurns)/\(th.totalTurns) 轮)"
+                    tooltip = "Active thread: \(th.threadTitle) (\(th.measuredTurns)/\(th.totalTurns) turns)"
                 } else {
-                    capsuleAttr = CapsuleTextBuilder.plain("⚡ —  ·  缓存 —")
-                    tooltip = "暂无活跃线程统计"
+                    capsuleAttr = CapsuleTextBuilder.plain("⚡ —  ·  Cache —")
+                    tooltip = "No active thread stats yet"
                 }
             case .summary24h:
                 let s24 = (queryRange == "24h") ? payload.summary : StatsReader.loadStats(dataDir: dataDir, range: "24h").summary
@@ -1760,15 +1760,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     speed: s24.weightedActiveTokPerSec,
                     cacheRate: s24.weightedCacheHitRate
                 )
-                tooltip = "最近 24 小时加权统计 (\(s24.measuredTurns)/\(s24.totalTurns) 轮)"
+                tooltip = "Last 24h weighted stats (\(s24.measuredTurns)/\(s24.totalTurns) turns)"
             case .summaryAll:
                 let sAll = (queryRange == "all") ? payload.summary : StatsReader.loadStats(dataDir: dataDir, range: "all").summary
                 capsuleAttr = CapsuleTextBuilder.speedAndCache(
-                    prefix: "总计",
+                    prefix: "All",
                     speed: sAll.weightedActiveTokPerSec,
                     cacheRate: sAll.weightedCacheHitRate
                 )
-                tooltip = "全局加权统计 (\(sAll.measuredTurns)/\(sAll.totalTurns) 轮)"
+                tooltip = "All-time weighted stats (\(sAll.measuredTurns)/\(sAll.totalTurns) turns)"
             }
         }
 
@@ -1827,7 +1827,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
 
         let toggleHudItem = NSMenuItem(
-            title: hudVisible ? "隐藏悬浮胶囊" : "显示悬浮胶囊",
+            title: hudVisible ? "Hide Floating Capsule" : "Show Floating Capsule",
             action: #selector(toggleHudVisible),
             keyEquivalent: ""
         )
@@ -1835,7 +1835,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(toggleHudItem)
 
         let onlyT3Item = NSMenuItem(
-            title: "仅 T3 Code 前台时显示",
+            title: "Only Show When T3 Code Is Active",
             action: #selector(toggleOnlyWhenT3Front),
             keyEquivalent: ""
         )
@@ -1851,12 +1851,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.target = self
             modeMenu.addItem(item)
         }
-        let modeParent = NSMenuItem(title: "胶囊显示模式", action: nil, keyEquivalent: "")
+        let modeParent = NSMenuItem(title: "Capsule Display Mode", action: nil, keyEquivalent: "")
         modeParent.submenu = modeMenu
         menu.addItem(modeParent)
 
         let menuBarTextItem = NSMenuItem(
-            title: "菜单栏显示数值文字",
+            title: "Show Metrics in Menu Bar",
             action: #selector(toggleMenuBarText),
             keyEquivalent: ""
         )
@@ -1866,21 +1866,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(.separator())
 
-        let resetPosItem = NSMenuItem(title: "重置悬浮胶囊位置", action: #selector(resetHudPosition), keyEquivalent: "")
+        let resetPosItem = NSMenuItem(title: "Reset Capsule Position", action: #selector(resetHudPosition), keyEquivalent: "")
         resetPosItem.target = self
         menu.addItem(resetPosItem)
 
-        let refreshItem = NSMenuItem(title: "立即刷新", action: #selector(manualRefresh), keyEquivalent: "r")
+        let refreshItem = NSMenuItem(title: "Refresh Now", action: #selector(manualRefresh), keyEquivalent: "r")
         refreshItem.target = self
         menu.addItem(refreshItem)
 
-        let webItem = NSMenuItem(title: "打开 Web 仪表盘", action: #selector(openWebDashboard), keyEquivalent: "")
+        let webItem = NSMenuItem(title: "Open Web Dashboard", action: #selector(openWebDashboard), keyEquivalent: "")
         webItem.target = self
         menu.addItem(webItem)
 
         menu.addItem(.separator())
 
-        let quitItem = NSMenuItem(title: "退出 T3 Token HUD", action: #selector(quitApp), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: "Quit T3 Token HUD", action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
 

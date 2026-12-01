@@ -34,26 +34,26 @@ const TOOLS = [
   {
     name: 'get_token_stats_overview',
     description:
-      '查询 T3 Code 的全局 Token 生成速度（净模型速度 Active tok/s 与端到端 E2E tok/s）、Prompt 缓存命中率、按 Provider/模型/项目聚合明细以及正在运行中的会话状态。',
+      'Query global T3 Code token generation speed (Active tok/s excluding tool wait, and end-to-end E2E tok/s), prompt cache hit rate, breakdowns by provider/model/project, and active running sessions.',
     inputSchema: {
       type: 'object',
       properties: {
         range: {
           type: 'string',
           enum: ['24h', '7d', '30d', 'all'],
-          description: '统计时间范围，默认 all',
+          description: 'Time range filter (default: all)',
         },
         provider: {
           type: 'string',
-          description: '按 Provider 过滤，如 codex、antigravity、opencode、claude',
+          description: 'Filter by provider (e.g. codex, antigravity, opencode, claude)',
         },
         model: {
           type: 'string',
-          description: '按具体模型名称过滤',
+          description: 'Filter by exact model name',
         },
         projectId: {
           type: 'string',
-          description: '按 T3 Code projectId 过滤',
+          description: 'Filter by T3 Code projectId',
         },
       },
       additionalProperties: false,
@@ -62,28 +62,28 @@ const TOOLS = [
   {
     name: 'get_thread_token_stats',
     description:
-      '按线程 ID 或关键词（线程标题/项目名/模型名）统计每个会话线程的 Token 速度与缓存命中率。',
+      'Get token generation speed and prompt cache hit rate grouped by conversation thread, filtered by threadId or search query.',
     inputSchema: {
       type: 'object',
       properties: {
         threadId: {
           type: 'string',
-          description: '精确线程 ID',
+          description: 'Exact thread ID',
         },
         query: {
           type: 'string',
-          description: '模糊搜索关键词（匹配线程标题、项目标题、模型名、Provider）',
+          description: 'Case-insensitive keyword matching thread title, project title, model, or provider',
         },
         range: {
           type: 'string',
           enum: ['24h', '7d', '30d', 'all'],
-          description: '时间范围，默认 all',
+          description: 'Time range filter (default: all)',
         },
         limit: {
           type: 'integer',
           minimum: 1,
           maximum: 200,
-          description: '最多返回线程数，默认 20',
+          description: 'Max threads to return (default: 20)',
         },
       },
       additionalProperties: false,
@@ -92,7 +92,7 @@ const TOOLS = [
   {
     name: 'get_recent_turns',
     description:
-      '获取最近若干轮对话的逐轮速度（Active tok/s、E2E tok/s）、等待工具耗时、缓存命中率与 Token 分布明细。',
+      'Get recent per-turn token generation speeds (Active tok/s, E2E tok/s), tool wait duration, cache hit rate, and token breakdowns.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -107,7 +107,7 @@ const TOOLS = [
           type: 'integer',
           minimum: 1,
           maximum: 200,
-          description: '返回轮次数量，默认 20',
+          description: 'Max turns to return (default: 20)',
         },
       },
       additionalProperties: false,
@@ -116,7 +116,7 @@ const TOOLS = [
   {
     name: 'get_historical_cache_stats',
     description:
-      '读取 T3 Code 本地 usage-scan-cache-v*.json 历史扫描缓存，统计长期跨会话/模型的 Prompt 缓存命中率与 Token 总量（注意：扫描缓存不含开始时间戳，不包含 tok/s）。',
+      'Read local T3 Code usage-scan-cache-v*.json to compute long-term cross-session prompt cache hit rates and token totals (note: scan cache lacks request start timestamps, so tok/s speed is not included).',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -128,29 +128,29 @@ const TOOLS = [
 function formatOverviewMarkdown(stats) {
   const s = stats.summary;
   const lines = [
-    `### T3 Code Token 速度与缓存统计 (${stats.filters.range})`,
-    `- **数据源**: \`${stats.dbPath}\` (${stats.dbExists ? '已连接' : '未找到'})`,
-    `- **统计轮次**: 有效测速 ${s.measuredTurns} / 总计 ${s.totalTurns}（不可用 ${s.unavailableTurns}，运行中 ${s.runningTurns}）`,
-    `- **加权净模型速度 (Active)**: **${fmtSpeed(s.weightedActiveTokPerSec)}**（中位数 ${fmtSpeed(s.medianActiveTokPerSec)}，P90 ${fmtSpeed(s.p90ActiveTokPerSec)}）`,
-    `- **加权端到端速度 (E2E)**: ${fmtSpeed(s.weightedE2eTokPerSec)}（总墙钟 ${fmtSec(s.wallSeconds)}，扣除工具/输入等待 ${fmtSec(s.waitSeconds)}，净推理 ${fmtSec(s.activeSeconds)}）`,
-    `- **加权缓存命中率**: **${fmtPct(s.weightedCacheHitRate)}**（已命中 ${fmtNum(s.cachedInputTokens)} / 总输入 ${fmtNum(s.totalInputTokens)}，缓存写入 ${fmtNum(s.cacheCreationTokens)}）`,
-    `- **累计输出 Token**: ${fmtNum(s.totalOutputTokens)}（含推理 ${fmtNum(s.reasoningTokens)}）`,
+    `### T3 Code Token Speed & Cache Stats (${stats.filters.range})`,
+    `- **Source**: \`${stats.dbPath}\` (${stats.dbExists ? 'connected' : 'not found'})`,
+    `- **Turns**: ${s.measuredTurns} measured / ${s.totalTurns} total (${s.unavailableTurns} unavailable, ${s.runningTurns} running)`,
+    `- **Weighted Active Speed**: **${fmtSpeed(s.weightedActiveTokPerSec)}** (Median ${fmtSpeed(s.medianActiveTokPerSec)}, P90 ${fmtSpeed(s.p90ActiveTokPerSec)})`,
+    `- **Weighted E2E Speed**: ${fmtSpeed(s.weightedE2eTokPerSec)} (Wall ${fmtSec(s.wallSeconds)}, Tool/Input Wait ${fmtSec(s.waitSeconds)}, Active ${fmtSec(s.activeSeconds)})`,
+    `- **Weighted Cache Hit Rate**: **${fmtPct(s.weightedCacheHitRate)}** (${fmtNum(s.cachedInputTokens)} cached / ${fmtNum(s.totalInputTokens)} input, ${fmtNum(s.cacheCreationTokens)} cache write)`,
+    `- **Total Output Tokens**: ${fmtNum(s.totalOutputTokens)} (incl. ${fmtNum(s.reasoningTokens)} reasoning)`,
   ];
 
   if (stats.byModel.length > 0) {
-    lines.push('', '#### 按模型汇总');
+    lines.push('', '#### By Model');
     for (const m of stats.byModel) {
       lines.push(
-        `- \`${m.provider}/${m.model}\`: 净速度 **${fmtSpeed(m.weightedActiveTokPerSec)}** (中位 ${fmtSpeed(m.medianActiveTokPerSec)}, E2E ${fmtSpeed(m.weightedE2eTokPerSec)}) · 缓存命中 **${fmtPct(m.weightedCacheHitRate)}** · 有效轮次 ${m.measuredTurns}/${m.totalTurns} · 输出 ${fmtNum(m.totalOutputTokens)}`,
+        `- \`${m.provider}/${m.model}\`: Active **${fmtSpeed(m.weightedActiveTokPerSec)}** (Median ${fmtSpeed(m.medianActiveTokPerSec)}, E2E ${fmtSpeed(m.weightedE2eTokPerSec)}) · Cache **${fmtPct(m.weightedCacheHitRate)}** · Turns ${m.measuredTurns}/${m.totalTurns} · Output ${fmtNum(m.totalOutputTokens)}`,
       );
     }
   }
 
   if (stats.liveRuns.length > 0) {
-    lines.push('', `#### 运行中会话 (${stats.liveRuns.length})`);
+    lines.push('', `#### Live Sessions (${stats.liveRuns.length})`);
     for (const r of stats.liveRuns) {
       lines.push(
-        `- **${r.threadTitle}** (\`${r.provider}/${r.model}\`): 已耗时 ${fmtSec(r.elapsedSeconds)} · 缓存命中 ${fmtPct(r.cacheHitRate)} · 上下文 ${fmtNum(r.contextUsedTokens)}/${fmtNum(r.contextMaxTokens)}`,
+        `- **${r.threadTitle}** (\`${r.provider}/${r.model}\`): Elapsed ${fmtSec(r.elapsedSeconds)} · Cache ${fmtPct(r.cacheHitRate)} · Context ${fmtNum(r.contextUsedTokens)}/${fmtNum(r.contextMaxTokens)}`,
       );
     }
   }
@@ -199,10 +199,10 @@ function handleToolCall(name, args = {}, dataDir) {
       includeUsageCache: false,
     });
     const threads = stats.byThread.slice(0, limit);
-    const lines = [`### 线程维度 Token 统计 (匹配 ${threads.length} / ${stats.byThread.length} 个线程)`];
+    const lines = [`### Thread Token Stats (${threads.length} / ${stats.byThread.length} matched)`];
     for (const th of threads) {
       lines.push(
-        `- **${th.threadTitle}** (\`${th.threadId}\`, 项目: ${th.projectTitle}, 模型: ${th.modelsUsed.join(', ')}): 净速度 **${fmtSpeed(th.weightedActiveTokPerSec)}** · E2E ${fmtSpeed(th.weightedE2eTokPerSec)} · 缓存命中 **${fmtPct(th.weightedCacheHitRate)}** · 轮次 ${th.measuredTurns}/${th.totalTurns} · 输出 ${fmtNum(th.totalOutputTokens)}`,
+        `- **${th.threadTitle}** (\`${th.threadId}\`, Project: ${th.projectTitle}, Models: ${th.modelsUsed.join(', ')}): Active **${fmtSpeed(th.weightedActiveTokPerSec)}** · E2E ${fmtSpeed(th.weightedE2eTokPerSec)} · Cache **${fmtPct(th.weightedCacheHitRate)}** · Turns ${th.measuredTurns}/${th.totalTurns} · Output ${fmtNum(th.totalOutputTokens)}`,
       );
     }
     return {
@@ -226,10 +226,10 @@ function handleToolCall(name, args = {}, dataDir) {
       limit,
       includeUsageCache: false,
     });
-    const lines = [`### 最近 ${stats.turns.length} 轮明细`];
+    const lines = [`### Recent ${stats.turns.length} Turns`];
     for (const t of stats.turns) {
       lines.push(
-        `- [${t.startedAt || '—'}] **${t.threadTitle}** (\`${t.provider}/${t.model}\`, ${t.status}): 净速度 **${fmtSpeed(t.activeTokPerSec)}** (净 ${fmtSec(t.activeSeconds)} / 等待 ${fmtSec(t.waitSeconds)}, E2E ${fmtSpeed(t.e2eTokPerSec)}) · 缓存命中 **${fmtPct(t.cacheHitRate)}** (${fmtNum(t.cachedInputTokens)}/${fmtNum(t.inputTokens)}) · 输出 ${fmtNum(t.outputTokens)} (推理 ${fmtNum(t.reasoningTokens)})`,
+        `- [${t.startedAt || '—'}] **${t.threadTitle}** (\`${t.provider}/${t.model}\`, ${t.status}): Active **${fmtSpeed(t.activeTokPerSec)}** (Active ${fmtSec(t.activeSeconds)} / Wait ${fmtSec(t.waitSeconds)}, E2E ${fmtSpeed(t.e2eTokPerSec)}) · Cache **${fmtPct(t.cacheHitRate)}** (${fmtNum(t.cachedInputTokens)}/${fmtNum(t.inputTokens)}) · Output ${fmtNum(t.outputTokens)} (Reasoning ${fmtNum(t.reasoningTokens)})`,
       );
     }
     return {
@@ -249,24 +249,24 @@ function handleToolCall(name, args = {}, dataDir) {
         content: [
           {
             type: 'text',
-            text: '未在本地 T3 Code 数据目录中找到 `usage-scan-cache-v*.json` 文件。',
+            text: 'No `usage-scan-cache-v*.json` file found in the local T3 Code userdata directory.',
           },
         ],
       };
     }
     const lines = [
-      `### 历史扫描缓存统计 (${cache.file})`,
-      `- **扫描会话文件数**: ${fmtNum(cache.filesCount)}`,
-      `- **底层请求总数**: ${fmtNum(cache.totalRequests)}`,
-      `- **总体缓存命中率**: **${fmtPct(cache.cacheHitRate)}**（已缓存 ${fmtNum(cache.cachedInputTokens)} / 未缓存 ${fmtNum(cache.uncachedInputTokens)} / 写入 ${fmtNum(cache.cacheWriteTokens)} / 总输入 ${fmtNum(cache.totalInputTokens)}）`,
-      `- **累计输出 Token**: ${fmtNum(cache.outputTokens)}（含推理 ${fmtNum(cache.reasoningTokens)}）`,
-      `- **说明**: ${cache.note}`,
+      `### Historical Scan Cache (${cache.file})`,
+      `- **Scanned Session Files**: ${fmtNum(cache.filesCount)}`,
+      `- **Total Requests**: ${fmtNum(cache.totalRequests)}`,
+      `- **Overall Cache Hit Rate**: **${fmtPct(cache.cacheHitRate)}** (${fmtNum(cache.cachedInputTokens)} cached / ${fmtNum(cache.uncachedInputTokens)} uncached / ${fmtNum(cache.cacheWriteTokens)} cache write / ${fmtNum(cache.totalInputTokens)} total input)`,
+      `- **Total Output Tokens**: ${fmtNum(cache.outputTokens)} (incl. ${fmtNum(cache.reasoningTokens)} reasoning)`,
+      `- **Note**: ${cache.note}`,
       '',
-      '#### 按模型明细',
+      '#### By Model',
     ];
     for (const m of cache.byModel) {
       lines.push(
-        `- \`${m.provider}/${m.model}\`: 请求 ${fmtNum(m.requests)} 次 · 缓存命中 **${fmtPct(m.cacheHitRate)}** · 输出 ${fmtNum(m.outputTokens)}`,
+        `- \`${m.provider}/${m.model}\`: ${fmtNum(m.requests)} requests · Cache **${fmtPct(m.cacheHitRate)}** · Output ${fmtNum(m.outputTokens)}`,
       );
     }
     return {

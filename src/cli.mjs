@@ -26,26 +26,26 @@ function fmtSec(v) {
 }
 
 function printHelp() {
-  console.log(`T3 Code Token 速度与缓存命中率统计 CLI
+  console.log(`T3 Code Token Speed & Cache Hit Rate CLI
 
-用法:
-  t3-token-stats [summary] [选项]   输出终端统计摘要（默认命令）
-  t3-token-stats serve [选项]       启动本地 Web 仪表盘（含 SSE 实时推送）
-  t3-token-stats mcp [选项]         启动 stdio MCP 服务器
+Usage:
+  t3-token-stats [summary] [options]   Print terminal stats summary (default)
+  t3-token-stats serve [options]       Start local Web Dashboard (with live SSE)
+  t3-token-stats mcp [options]         Start stdio JSON-RPC MCP server
 
-通用选项:
-  --data-dir <path>   指定 T3 userdata 目录（默认 ~/.t3/userdata）
-  --range <24h|7d|30d|all>  时间范围（默认 all）
-  --provider <name>   按 Provider 过滤
-  --model <name>      按模型过滤
-  --project-id <id>   按项目 ID 过滤
-  --thread-id <id>    按线程 ID 过滤
-  --query <text>      关键词搜索
-  --limit <n>         显示最近轮次数量（默认 10）
-  --json              以 JSON 格式输出
-  --port <port>       Web 服务端口（默认 4318）
-  --host <host>       Web 服务监听地址（默认 127.0.0.1）
-  -h, --help          显示帮助`);
+Options:
+  --data-dir <path>         Path to T3 userdata directory (default: ~/.t3/userdata)
+  --range <24h|7d|30d|all>  Time range filter (default: all)
+  --provider <name>         Filter by provider
+  --model <name>            Filter by model name
+  --project-id <id>         Filter by project ID
+  --thread-id <id>          Filter by thread ID
+  --query <text>            Keyword filter
+  --limit <n>               Number of recent turns to display (default: 10)
+  --json                    Output raw JSON
+  --port <port>             Web dashboard port (default: 4318)
+  --host <host>             Web dashboard bind host (default: 127.0.0.1)
+  -h, --help                Show help`);
 }
 
 function parseArgs(argv) {
@@ -95,38 +95,38 @@ function parseArgs(argv) {
 
 function printSummaryReport(stats) {
   const s = stats.summary;
-  console.log(`\n=== T3 Code Token 速度与缓存命中率统计 (range=${stats.filters.range}) ===`);
-  console.log(`数据源: ${stats.dbPath} (${stats.dbExists ? 'OK' : 'MISSING'})`);
+  console.log(`\n=== T3 Code Token Speed & Cache Hit Rate Stats (range=${stats.filters.range}) ===`);
+  console.log(`Source:     ${stats.dbPath} (${stats.dbExists ? 'OK' : 'MISSING'})`);
   console.log(
-    `轮次:   有效测速 ${s.measuredTurns} / 总计 ${s.totalTurns} (不可用 ${s.unavailableTurns}, 运行中 ${s.runningTurns})`,
+    `Turns:      ${s.measuredTurns} measured / ${s.totalTurns} total (${s.unavailableTurns} unavailable, ${s.runningTurns} running)`,
   );
   console.log(
-    `净速度: ${fmtSpeed(s.weightedActiveTokPerSec)} (加权) | 中位 ${fmtSpeed(s.medianActiveTokPerSec)} | P90 ${fmtSpeed(s.p90ActiveTokPerSec)}`,
+    `Active:     ${fmtSpeed(s.weightedActiveTokPerSec)} (weighted) | Median ${fmtSpeed(s.medianActiveTokPerSec)} | P90 ${fmtSpeed(s.p90ActiveTokPerSec)}`,
   );
   console.log(
-    `E2E速度:${fmtSpeed(s.weightedE2eTokPerSec)} (墙钟 ${fmtSec(s.wallSeconds)}, 扣除工具等待 ${fmtSec(s.waitSeconds)}, 净推理 ${fmtSec(s.activeSeconds)})`,
+    `E2E:        ${fmtSpeed(s.weightedE2eTokPerSec)} (wall ${fmtSec(s.wallSeconds)}, wait ${fmtSec(s.waitSeconds)}, active ${fmtSec(s.activeSeconds)})`,
   );
   console.log(
-    `缓存命中: ${fmtPct(s.weightedCacheHitRate)} (已命中 ${fmtNum(s.cachedInputTokens)} / 总输入 ${fmtNum(s.totalInputTokens)})`,
+    `Cache Hit:  ${fmtPct(s.weightedCacheHitRate)} (${fmtNum(s.cachedInputTokens)} cached / ${fmtNum(s.totalInputTokens)} input)`,
   );
   console.log(
-    `累计输出: ${fmtNum(s.totalOutputTokens)} tokens (含推理 ${fmtNum(s.reasoningTokens)})`,
+    `Output:     ${fmtNum(s.totalOutputTokens)} tokens (incl. ${fmtNum(s.reasoningTokens)} reasoning)`,
   );
 
   if (stats.byModel.length > 0) {
-    console.log('\n--- 按模型汇总 ---');
+    console.log('\n--- By Model ---');
     for (const m of stats.byModel) {
       console.log(
-        `  ${m.provider}/${m.model}: 净速度 ${fmtSpeed(m.weightedActiveTokPerSec)} (中位 ${fmtSpeed(m.medianActiveTokPerSec)}) | E2E ${fmtSpeed(m.weightedE2eTokPerSec)} | 缓存命中 ${fmtPct(m.weightedCacheHitRate)} | 轮次 ${m.measuredTurns}/${m.totalTurns} | 输出 ${fmtNum(m.totalOutputTokens)}`,
+        `  ${m.provider}/${m.model}: Active ${fmtSpeed(m.weightedActiveTokPerSec)} (Median ${fmtSpeed(m.medianActiveTokPerSec)}) | E2E ${fmtSpeed(m.weightedE2eTokPerSec)} | Cache ${fmtPct(m.weightedCacheHitRate)} | Turns ${m.measuredTurns}/${m.totalTurns} | Out ${fmtNum(m.totalOutputTokens)}`,
       );
     }
   }
 
   if (stats.turns.length > 0) {
-    console.log(`\n--- 最近 ${stats.turns.length} 轮明细 ---`);
+    console.log(`\n--- Recent ${stats.turns.length} Turns ---`);
     for (const t of stats.turns) {
       console.log(
-        `  [${t.startedAt || '—'}] ${t.provider}/${t.model} (${t.status}) | 净 ${fmtSpeed(t.activeTokPerSec)} | E2E ${fmtSpeed(t.e2eTokPerSec)} | 命中 ${fmtPct(t.cacheHitRate)} | 输出 ${fmtNum(t.outputTokens)} | 线程: ${t.threadTitle}`,
+        `  [${t.startedAt || '—'}] ${t.provider}/${t.model} (${t.status}) | Active ${fmtSpeed(t.activeTokPerSec)} | E2E ${fmtSpeed(t.e2eTokPerSec)} | Cache ${fmtPct(t.cacheHitRate)} | Out ${fmtNum(t.outputTokens)} | Thread: ${t.threadTitle}`,
       );
     }
   }
@@ -134,7 +134,7 @@ function printSummaryReport(stats) {
   if (stats.usageCache) {
     const uc = stats.usageCache;
     console.log(
-      `\n--- 历史扫描缓存 (${uc.file}) ---\n  请求 ${fmtNum(uc.totalRequests)} 次 | 缓存命中率 ${fmtPct(uc.cacheHitRate)} (已命中 ${fmtNum(uc.cachedInputTokens)} / 总输入 ${fmtNum(uc.totalInputTokens)}) | 输出 ${fmtNum(uc.outputTokens)}`,
+      `\n--- Historical Scan Cache (${uc.file}) ---\n  ${fmtNum(uc.totalRequests)} requests | Cache Hit ${fmtPct(uc.cacheHitRate)} (${fmtNum(uc.cachedInputTokens)} / ${fmtNum(uc.totalInputTokens)}) | Output ${fmtNum(uc.outputTokens)}`,
     );
   }
   console.log('');
