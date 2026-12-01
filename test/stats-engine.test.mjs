@@ -628,7 +628,8 @@ test('Swift T3TokenHUD --dump-json matches Node stats-engine on fixture and live
     );
     assert.equal(swiftStats.liveRuns.length, 1);
     assert.equal(swiftStats.liveRuns[0].contextUsedTokens, 50000);
-    assert.equal(swiftStats.liveRuns[0].liveActiveTokPerSec, null);
+    // Swift Codable omits nil optionals; Node serializes them as JSON null.
+    assert.equal(swiftStats.liveRuns[0].liveActiveTokPerSec ?? null, nodeStats.liveRuns[0].liveActiveTokPerSec);
     for (const title of ['Alpha App / Optimize Cache & Speed', 'Unknown window']) {
       const scoped = await runDump(['--data-dir', dir, '--window-title', title]);
       const expected = getStats({ dataDir: dir, windowTitle: title }).windowTurns;
