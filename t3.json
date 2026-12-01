@@ -1,0 +1,14 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "scripts": [
+    {
+      "id": "token-stats-dashboard",
+      "name": "Token Stats Dashboard",
+      "command": "node src/server.mjs",
+      "icon": "play",
+      "previewUrl": "http://127.0.0.1:4318",
+      "autoOpenPreview": true,
+      "stopOnSettle": false
+    }
+  ]
+}

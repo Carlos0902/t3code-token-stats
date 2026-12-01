@@ -1,0 +1,40 @@
+{
+  "name": "t3code-token-stats",
+  "version": "0.1.0",
+  "description": "Token generation speed (tok/s) and prompt cache hit rate plugin for T3 Code (Web Dashboard + MCP Server + CLI)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "bin": {
+    "t3-token-stats": "./src/cli.mjs"
+  },
+  "scripts": {
+    "dashboard": "node src/server.mjs",
+    "mcp": "node src/mcp.mjs",
+    "cli": "node src/cli.mjs",
+    "hud:build": "bash macos/build.sh",
+    "hud": "open 'dist/T3 Token HUD.app'",
+    "test": "node --test test/*.test.mjs"
+  },
+  "author": "Carlos0902",
+  "homepage": "https://github.com/Carlos0902/t3code-token-stats#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Carlos0902/t3code-token-stats.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Carlos0902/t3code-token-stats/issues"
+  },
+  "keywords": [
+    "t3code",
+    "t3-code",
+    "mcp",
+    "token-speed",
+    "prompt-cache",
+    "cache-hit-rate",
+    "macos",
+    "hud"
+  ],
+  "license": "MIT"
+}
