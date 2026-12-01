@@ -12,17 +12,13 @@ One shared analytics engine powering 4 interfaces across **macOS and Windows**:
 
 ## 🤖 One-Click Install (Paste into T3 Code or Any AI Agent)
 
-> Copy and paste the prompt below directly into **T3 Code** (or Claude Code / Codex / OpenCode / Antigravity). The agent will clone the repo, register the global MCP server, launch the native Floating Capsule HUD (macOS or Windows), and verify everything end-to-end:
+> Copy and paste this prompt into **T3 Code** (or Claude Code / Codex / OpenCode / Antigravity) — the agent will auto-detect your OS and environment:
 
 ```text
-Please install and enable the open-source plugin t3code-token-stats (https://github.com/Carlos0902/t3code-token-stats.git) for me:
-1. Verify Node.js >= 22.5 (for built-in node:sqlite) and locate a permanent node binary path (e.g. /opt/homebrew/bin/node, /usr/local/bin/node, ~/.local/share/fnm/aliases/default/bin/node on macOS/Linux, or C:\Program Files\nodejs\node.exe on Windows — avoid ephemeral fnm_multishells paths).
-2. Clone the repository into ~/.t3code-token-stats (or %USERPROFILE%\.t3code-token-stats on Windows; run git pull if it already exists).
-3. Register the global MCP server named "t3code-token-stats" with command=<permanent node path>, args=["<install_dir>/src/mcp.mjs"], enabled=true (use t3_mcp_server_update if running inside T3 Code).
-4. Set up and launch the native Floating Capsule HUD for my OS:
-   - On macOS (if swiftc is available): run `bash macos/build.sh --install` inside the install directory, then launch `open "/Applications/T3 Token HUD.app"`.
-   - On Windows 10/11: run `node src/hud-launcher.mjs` (or `wscript windows\launch-hud.vbs`) to start the WPF floating capsule & system tray HUD, and optionally run `powershell -NoProfile -ExecutionPolicy Bypass -File windows\install-startup.ps1` to add a Start Menu shortcut.
-5. Run `node --test test/*.test.mjs` and `node src/cli.mjs --range all --limit 5` to verify, then summarize the measured stats along with how to use the HUD, MCP tools, and Web Dashboard (http://127.0.0.1:4318).
+Install and enable https://github.com/Carlos0902/t3code-token-stats.git for my OS and environment:
+1. Clone (or pull) into ~/.t3code-token-stats, verify Node.js >= 22.5, and register global MCP server "t3code-token-stats" pointing to <install_dir>/src/mcp.mjs using a permanent node binary path (prefer t3_mcp_server_update in T3 Code).
+2. Auto-detect my OS and set up & launch the native Floating Capsule HUD (`node src/hud-launcher.mjs --build --install` then `node src/hud-launcher.mjs` for macOS/Windows; fall back to Web Dashboard on other OSes).
+3. Run `npm test` and `node src/cli.mjs --limit 5` to verify, then briefly summarize my stats and how to use the HUD, MCP tools, and Web Dashboard (http://127.0.0.1:4318).
 ```
 
 ---
