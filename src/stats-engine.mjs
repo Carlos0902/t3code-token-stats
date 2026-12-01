@@ -22,7 +22,7 @@ const RANGE_MS = {
 
 /**
  * Resolve T3 Code userdata directory.
- * Checks explicit override, then T3_DATA_DIR env var, then ~/.t3/userdata.
+ * Checks explicit override, T3_DATA_DIR, T3CODE_HOME/userdata, then ~/.t3/userdata.
  */
 export function resolveDataDir(overrideDir) {
   if (overrideDir && typeof overrideDir === 'string' && overrideDir.trim()) {
@@ -30,6 +30,9 @@ export function resolveDataDir(overrideDir) {
   }
   if (process.env.T3_DATA_DIR && process.env.T3_DATA_DIR.trim()) {
     return path.resolve(process.env.T3_DATA_DIR.trim());
+  }
+  if (process.env.T3CODE_HOME && process.env.T3CODE_HOME.trim()) {
+    return path.resolve(process.env.T3CODE_HOME.trim(), 'userdata');
   }
   return DEFAULT_DATA_DIR;
 }

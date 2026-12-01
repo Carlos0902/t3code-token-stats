@@ -13,8 +13,10 @@
     "dashboard": "node src/server.mjs",
     "mcp": "node src/mcp.mjs",
     "cli": "node src/cli.mjs",
-    "hud:build": "bash macos/build.sh",
-    "hud": "open 'dist/T3 Token HUD.app'",
+    "hud:build": "node src/hud-launcher.mjs --build",
+    "hud": "node src/hud-launcher.mjs",
+    "hud:macos": "bash macos/build.sh && open 'dist/T3 Token HUD.app'",
+    "hud:windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File windows/T3TokenHUD.ps1",
     "test": "node --test test/*.test.mjs"
   },
   "author": "Carlos0902",
@@ -34,6 +36,7 @@
     "prompt-cache",
     "cache-hit-rate",
     "macos",
+    "windows",
     "hud"
   ],
   "license": "MIT"

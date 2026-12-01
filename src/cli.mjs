@@ -4,6 +4,7 @@ import path from 'node:path';
 import { getStats } from './stats-engine.mjs';
 import { createDashboardServer } from './server.mjs';
 import { startMcpServer } from './mcp.mjs';
+import { launchHud } from './hud-launcher.mjs';
 
 function fmtNum(n) {
   if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
@@ -32,6 +33,7 @@ Usage:
   t3-token-stats [summary] [options]   Print terminal stats summary (default)
   t3-token-stats serve [options]       Start local Web Dashboard (with live SSE)
   t3-token-stats mcp [options]         Start stdio JSON-RPC MCP server
+  t3-token-stats hud [options]         Launch native Floating Capsule HUD (macOS / Windows)
 
 Options:
   --data-dir <path>         Path to T3 userdata directory (default: ~/.t3/userdata)
@@ -43,6 +45,8 @@ Options:
   --query <text>            Keyword filter
   --limit <n>               Number of recent turns to display (default: 10)
   --json                    Output raw JSON
+  --build                   Build / verify native HUD bundle before launching
+  --install                 Install native HUD shortcut/app (macOS /Applications, Windows Start Menu)
   --port <port>             Web dashboard port (default: 4318)
   --host <host>             Web dashboard bind host (default: 127.0.0.1)
   -h, --help                Show help`);
@@ -54,6 +58,8 @@ function parseArgs(argv) {
     range: 'all',
     limit: 10,
     json: false,
+    build: false,
+    install: false,
   };
 
   let idx = 0;
@@ -68,6 +74,10 @@ function parseArgs(argv) {
       opts.help = true;
     } else if (a === '--json') {
       opts.json = true;
+    } else if (a === '--build') {
+      opts.build = true;
+    } else if (a === '--install') {
+      opts.install = true;
     } else if (a === '--range' && argv[idx + 1]) {
       opts.range = argv[++idx];
     } else if (a === '--provider' && argv[idx + 1]) {
@@ -164,6 +174,11 @@ export function runCli(argv = process.argv.slice(2)) {
 
   if (opts.command === 'mcp') {
     startMcpServer({ dataDir: opts.dataDir });
+    return;
+  }
+
+  if (opts.command === 'hud') {
+    launchHud({ build: opts.build, install: opts.install, dataDir: opts.dataDir });
     return;
   }
 

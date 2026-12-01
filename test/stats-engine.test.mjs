@@ -11,6 +11,7 @@ import {
   getStats,
   mergeIntervals,
   readUsageScanCache,
+  resolveDataDir,
 } from '../src/stats-engine.mjs';
 import { createDashboardServer } from '../src/server.mjs';
 
@@ -646,5 +647,125 @@ test('Swift T3TokenHUD --dump-json matches Node stats-engine on fixture and live
         ) < 1e-3,
       );
     }
+  }
+});
+
+test('resolveDataDir honors override, T3_DATA_DIR, and T3CODE_HOME', () => {
+  const prevData = process.env.T3_DATA_DIR;
+  const prevHome = process.env.T3CODE_HOME;
+  try {
+    delete process.env.T3_DATA_DIR;
+    process.env.T3CODE_HOME = '/tmp/custom-t3-home';
+    assert.equal(resolveDataDir(), path.resolve('/tmp/custom-t3-home', 'userdata'));
+
+    process.env.T3_DATA_DIR = '/tmp/explicit-data-dir';
+    assert.equal(resolveDataDir(), path.resolve('/tmp/explicit-data-dir'));
+    assert.equal(resolveDataDir('/tmp/arg-dir'), path.resolve('/tmp/arg-dir'));
+  } finally {
+    if (prevData === undefined) delete process.env.T3_DATA_DIR;
+    else process.env.T3_DATA_DIR = prevData;
+    if (prevHome === undefined) delete process.env.T3CODE_HOME;
+    else process.env.T3CODE_HOME = prevHome;
+  }
+});
+
+test('hud-bridge stdio JSON protocol handles ping, poll, idle changed:false, and clean EOF exit', async () => {
+  const bridgePath = path.resolve(import.meta.dirname, '..', 'src', 'hud-bridge.mjs');
+  const fixtureDir = createFixtureDir();
+  const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 't3-bridge-empty-'));
+
+  const runBridgeSession = async (dataDir, requests) => {
+    const child = spawn(process.execPath, [bridgePath, '--data-dir', dataDir], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    const lines = [];
+    let buf = '';
+    const waiters = [];
+
+    child.stdout.on('data', (chunk) => {
+      buf += chunk.toString('utf8');
+      const parts = buf.split('\n');
+      buf = parts.pop() || '';
+      for (const p of parts) {
+        if (!p.trim()) continue;
+        lines.push(JSON.parse(p));
+        if (waiters.length) {
+          waiters.shift()(lines[lines.length - 1]);
+        }
+      }
+    });
+
+    const nextReply = () =>
+      new Promise((resolve, reject) => {
+        const idx = nextReplyIdx++;
+        if (idx < lines.length) return resolve(lines[idx]);
+        const t = setTimeout(() => reject(new Error('Timeout waiting for hud-bridge reply')), 5000);
+        waiters.push((val) => {
+          clearTimeout(t);
+          resolve(val);
+        });
+      });
+
+    let nextReplyIdx = 0;
+    const replies = [];
+    for (const req of requests) {
+      child.stdin.write(`${JSON.stringify(req)}\n`);
+      replies.push(await nextReply());
+    }
+    child.stdin.end();
+    const exitCode = await new Promise((resolve) => child.once('exit', resolve));
+    assert.equal(exitCode, 0);
+    return replies;
+  };
+
+  try {
+    const replies = await runBridgeSession(fixtureDir, [
+      { cmd: 'ping' },
+      { cmd: 'poll', range: 'all', force: false, includeExtraSummaries: true },
+    ]);
+    assert.equal(replies[0].ok, true);
+    assert.equal(replies[1].changed, true);
+    assert.equal(replies[1].payload.summary.measuredTurns, 2);
+    assert.equal(replies[1].payload.liveRuns.length, 1);
+    assert.ok(replies[1].payload.latestTurn);
+    assert.ok(replies[1].payload.activeThread);
+    assert.ok(replies[1].payload.summary24h);
+    assert.ok(replies[1].payload.summaryAll);
+
+    const idleReplies = await runBridgeSession(emptyDir, [
+      { cmd: 'poll', range: 'all', force: false },
+      { cmd: 'poll', range: 'all', force: false },
+    ]);
+    assert.equal(idleReplies[0].changed, true);
+    assert.equal(idleReplies[0].payload.dbExists, false);
+    assert.equal(idleReplies[1].changed, false);
+  } finally {
+    fs.rmSync(fixtureDir, { recursive: true, force: true });
+    fs.rmSync(emptyDir, { recursive: true, force: true });
+  }
+});
+
+test('Windows HUD scripts are strictly 7-bit ASCII, PowerShell 5.1 safe, and well-formed XAML', () => {
+  const winDir = path.resolve(import.meta.dirname, '..', 'windows');
+  for (const name of ['T3TokenHUD.ps1', 'install-startup.ps1', 'launch-hud.vbs']) {
+    const filePath = path.join(winDir, name);
+    assert.ok(fs.existsSync(filePath), `Missing ${filePath}`);
+    const buf = fs.readFileSync(filePath);
+    for (let i = 0; i < buf.length; i += 1) {
+      assert.ok(buf[i] <= 0x7f, `Non-ASCII byte 0x${buf[i].toString(16)} at offset ${i} in ${name}`);
+    }
+  }
+
+  const psText = fs.readFileSync(path.join(winDir, 'T3TokenHUD.ps1'), 'utf8');
+  assert.ok(!psText.includes('-AsHashtable'), 'Must avoid PS7-only -AsHashtable');
+  assert.ok(!/[^\w]\?\?[^\w]/.test(psText), 'Must avoid PS7-only ?? operator');
+  assert.ok(!/\?\.[A-Za-z]/.test(psText), 'Must avoid PS7-only ?. operator');
+
+  const xamlBlocks = [...psText.matchAll(/@"\s*\n(<Window[\s\S]*?<\/Window>)\s*\n"@/g)];
+  assert.equal(xamlBlocks.length, 2, 'Expected capsule and popup XAML blocks');
+  for (const match of xamlBlocks) {
+    const xaml = match[1];
+    assert.ok(!xaml.includes('x:Class'), 'XamlReader.Parse XAML must not contain x:Class');
+    assert.ok(xaml.includes('xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"'));
   }
 });
